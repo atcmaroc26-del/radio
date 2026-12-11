@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,33 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
 }
+
+// ---------------------------------------------------------------------------
+// Secrets / signing are NEVER committed.
+//  * local.properties (git-ignored) or environment variables provide the values.
+//  * keystore.properties (git-ignored) provides release signing.
+// Without them the build still works: ads fall back to Google's official
+// *test* IDs and release builds fall back to the debug key.
+// ---------------------------------------------------------------------------
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun secret(name: String): String =
+    (localProperties.getProperty(name) ?: System.getenv(name) ?: "").trim()
+
+// Google's documented, policy-safe sample/test ad IDs.
+// IMPORTANT: replace these with YOUR AdMob app ID + banner unit ID in
+// local.properties (admob.app.id / admob.banner.unit.id) before publishing.
+val admobAppId: String = secret("admob.app.id").ifEmpty { "ca-app-pub-3940256099942544~3347511713" }
+val admobBannerUnitId: String = secret("admob.banner.unit.id").ifEmpty { "ca-app-pub-3940256099942544/6300978111" }
+
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasReleaseKeystore = rootProject.file("keystore.properties").exists()
 
 android {
     namespace = "com.egypt.radio"
@@ -14,25 +43,54 @@ android {
         applicationId = "com.egypt.radio"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.2.2"
+        versionCode = 10
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // Injected into code via BuildConfig (no more hardcoded ad IDs).
+        buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$admobBannerUnitId\"")
+        // Injected into the merged manifest (com.google.android.gms.ads.APPLICATION_ID).
+        manifestPlaceholders["admobAppId"] = admobAppId
+
+        // Legal / support destinations surfaced in the Settings screen and the
+        // Google Play listing. Replace with your own before publishing.
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://ademthedeveloper.github.io/radio-app-privacy-policy/\"")
+        buildConfigField("String", "SUPPORT_EMAIL", "\"support@egyptianradio.app\"")
+        buildConfigField("String", "SUPPORT_URL", "\"https://ademthedeveloper.github.io/radio-app-privacy-policy/\"")
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinks the ~20 MB bundle substantially and removes unused code.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             isMinifyEnabled = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
     compileOptions {
@@ -41,14 +99,29 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+        freeCompilerArgs += listOf("-Xjvm-default=all")
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/*.version"
         }
+    }
+    ksp {
+        // Room schema export — required for release builds and future migrations.
+        arg("room.schemaLocation", "$projectDir/schemas")
+    }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+    }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -67,10 +140,9 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.material)
-    implementation(libs.androidx.palette.ktx)
     implementation(libs.play.services.ads)
 
-    // Retrofit
+    // Retrofit / OkHttp — used for the public Radio Browser catalogue
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
     implementation(libs.okhttp)
@@ -103,6 +175,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -13,3 +13,19 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Build artifacts must never be committed
+*.apk
+*.aab
+*.ap_
+*.dex
+release/
+app/release/
+/build-*
+out/
+
+# Signing material must never be committed
+keystore.properties
+*.jks
+*.keystore
+release-keystore.jks

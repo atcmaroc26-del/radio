@@ -105,7 +105,11 @@ fun MiniPlayer(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
                     Text(
-                        text = if (isBuffering) (if (isRtl) "جاري التحميل..." else "Buffering...") else (if (isRtl) "بث مباشر" else "Playing Live"),
+                        text = if (isBuffering) {
+                            androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.buffering)
+                        } else {
+                            androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.playing_live)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isBuffering) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         maxLines = 1
@@ -131,7 +135,10 @@ fun MiniPlayer(
                 } else {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null,
+                        contentDescription = androidx.compose.ui.res.stringResource(
+                            if (isPlaying) com.egypt.radio.R.string.cd_pause
+                            else com.egypt.radio.R.string.cd_play
+                        ),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(32.dp)
                     )

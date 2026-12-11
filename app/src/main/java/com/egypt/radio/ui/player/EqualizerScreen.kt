@@ -46,6 +46,10 @@ fun EqualizerScreen(
 ) {
     val settings by viewModel.equalizerSettings.collectAsState()
     val dynamicPrimary = LocalDynamicPrimary.current
+    // Recomposes once the service attaches (or fails to attach) audio effects.
+    val equalizerSupported by produceState(viewModel.equalizerSupported, settings) {
+        value = viewModel.equalizerSupported
+    }
     val surfaceColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
 
     Scaffold(
@@ -55,22 +59,17 @@ fun EqualizerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = dynamicPrimary)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("AUDIO STUDIO", fontWeight = FontWeight.Black, letterSpacing = 1.sp, fontSize = 18.sp)
+                        Text(androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.audio_studio), fontWeight = FontWeight.Black, letterSpacing = 1.sp, fontSize = 18.sp)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.cd_back))
                     }
                 },
                 actions = {
-                    IconButton(onClick = { 
-                        viewModel.setEqEnabled(true)
-                        (0..4).forEach { viewModel.setEqBandLevel(it, 0) }
-                        viewModel.setBassBoost(0)
-                        viewModel.setVirtualizer(0)
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reset", tint = dynamicPrimary)
+                    IconButton(onClick = { viewModel.resetEqualizer() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.reset), tint = dynamicPrimary)
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -118,6 +117,17 @@ fun EqualizerScreen(
                         )
                     )
                 }
+            }
+
+            if (!equalizerSupported) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.eq_unavailable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(modifier = Modifier.height(32.dp))

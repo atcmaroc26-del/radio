@@ -1,53 +1,43 @@
-# Hilt rules
--keep class * extends android.app.Activity
--keep class * extends android.app.Application
--keep class * extends android.app.Service
--keep class * extends android.content.BroadcastReceiver
--keep class * extends android.content.ContentProvider
--keep class * extends androidx.lifecycle.ViewModel
--keep class * extends androidx.room.RoomDatabase
--keep class * extends androidx.work.ListenableWorker
-
--keepattributes *Annotation*
--keepattributes Signature
--keepattributes InnerClasses
--keepattributes EnclosingMethod
-
--keep public class * extends androidx.lifecycle.ViewModel {
-    public <init>(...);
-}
-
-# Room rules
--keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Entity class *
--keep class * { @androidx.room.PrimaryKey *; }
--keep @androidx.room.Dao interface *
--keep class * implements androidx.room.RoomDatabase
--keep class androidx.room.paging.LimitOffsetPagingSource { *; }
-
-# Media3 rules
+# ---------------------------------------------------------------------------
+# Media3 / ExoPlayer
+# ---------------------------------------------------------------------------
 -keep class androidx.media3.** { *; }
--keep interface androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
-# Coil rules
--keep class coil.** { *; }
--keep interface coil.** { *; }
--dontwarn coil.**
+# ---------------------------------------------------------------------------
+# Retrofit + OkHttp + Gson (Radio Browser catalogue)
+# ---------------------------------------------------------------------------
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
 
-# Kotlin Coroutines
--keepclassmembers class kotlinx.coroutines.** { *; }
--keep class kotlinx.coroutines.** { *; }
+-keep class com.egypt.radio.data.model.** { *; }
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 
-# DataStore
--keep class androidx.datastore.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn retrofit2.**
+-dontwarn javax.annotation.**
 
-# General Android
--keep class android.support.v4.app.** { *; }
--keep interface android.support.v4.app.** { *; }
--keep class androidx.core.app.** { *; }
--keep interface androidx.core.app.** { *; }
+# ---------------------------------------------------------------------------
+# Hilt / Dagger
+# ---------------------------------------------------------------------------
+-keep,allowobfuscation,allowshrinking @dagger.hilt.android.lifecycle.HiltViewModel class * extends androidx.lifecycle.ViewModel
+-keep class * extends android.app.Application
+-dontwarn dagger.hilt.**
 
-# Hilt Dagger
--keep class dagger.hilt.** { *; }
--keep class com.google.dagger.** { *; }
+# ---------------------------------------------------------------------------
+# Room
+# ---------------------------------------------------------------------------
+-keep class * extends androidx.room.RoomDatabase
+-dontwarn androidx.room.paging.**
+
+# ---------------------------------------------------------------------------
+# AdMob
+# ---------------------------------------------------------------------------
+-keep class com.google.android.gms.ads.** { *; }
+-dontwarn com.google.android.gms.**
