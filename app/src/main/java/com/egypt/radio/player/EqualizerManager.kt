@@ -94,7 +94,7 @@ class EqualizerManager @Inject constructor(
             runCatching {
                 effect.enabled = enabled
                 effect.setStrength(
-                    settings.bassBoost.coerceIn(0, effect.strengthSupported.first.toInt())
+                    settings.bassBoost.coerceIn(0, effect.strengthSupported.first().toInt())
                         .toShort()
                 )
             }
@@ -104,7 +104,7 @@ class EqualizerManager @Inject constructor(
             runCatching {
                 effect.enabled = enabled
                 effect.setStrength(
-                    settings.virtualizer.coerceIn(0, effect.strengthSupported.first.toInt())
+                    settings.virtualizer.coerceIn(0, effect.strengthSupported.first().toInt())
                         .toShort()
                 )
             }
@@ -149,7 +149,7 @@ class EqualizerManager @Inject constructor(
     fun setBassBoost(strength: Int) {
         bassBoost?.let { effect ->
             runCatching {
-                effect.setStrength(strength.coerceIn(0, effect.strengthSupported.first.toInt()).toShort())
+                effect.setStrength(strength.coerceIn(0, effect.strengthSupported.first().toInt()).toShort())
             }
         }
         updateAndSave { it.copy(bassBoost = strength) }
@@ -158,7 +158,7 @@ class EqualizerManager @Inject constructor(
     fun setVirtualizer(strength: Int) {
         virtualizer?.let { effect ->
             runCatching {
-                effect.setStrength(strength.coerceIn(0, effect.strengthSupported.first.toInt()).toShort())
+                effect.setStrength(strength.coerceIn(0, effect.strengthSupported.first().toInt()).toShort())
             }
         }
         updateAndSave { it.copy(virtualizer = strength) }

@@ -31,7 +31,7 @@ class RadioApp : Application() {
             // gone through the consent form (UMP) and opted in.
             val personalized = dataStoreManager.personalizedAdsAllowed.first()
             val answered = dataStoreManager.adsConsentAnswered.first()
-            AdsManager.initialize(this@RadioApp, personalizedAllowed = answered && personalized)
+            AdsManager.initialize(this@RadioApp, personalized = answered && personalized)
         }
     }
 
