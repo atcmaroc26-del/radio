@@ -15,7 +15,7 @@ import java.util.Locale
 object LocaleManager {
 
     fun wrap(base: Context, languageCode: String): Context {
-        val locale = if (languageCode == "ar") Locale("ar", "EG") else Locale.ENGLISH
+        val locale = if (languageCode == "ar") Locale.forLanguageTag("ar-EG") else Locale.ENGLISH
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration).apply {
             setLocale(locale)
