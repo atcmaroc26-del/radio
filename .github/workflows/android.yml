@@ -51,21 +51,28 @@ jobs:
         run: |
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
-      - name: Unit tests
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+      - name: Compile + unit tests
+        id: tests
+        continue-on-error: true
+        run: |
+          mkdir -p ci-artifacts
+          ./gradlew --no-daemon --stacktrace --console=plain testDebugUnitTest \
+            2>&1 | tee ci-artifacts/build.log
 
       - name: Android Lint
-        run: ./gradlew --no-daemon --stacktrace lintDebug
+        if: steps.tests.outcome == 'success'
+        run: ./gradlew --no-daemon --stacktrace --console=plain lintDebug 2>&1 | tee -a ci-artifacts/build.log
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        if: steps.tests.outcome == 'success'
+        run: ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee -a ci-artifacts/build.log
 
       - name: Collect artifacts
         if: always()
         run: |
           mkdir -p ci-artifacts
           find app/build/outputs -name "*.apk" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
-          find app/build/reports -maxdepth 2 -type d -exec cp -rv {} ci-artifacts/ \; 2>/dev/null || true
+          find app/build/test-results -name "*.xml" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
 
       - name: Upload debug APK
         if: always()
@@ -76,12 +83,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload reports (tests + lint)
+      - name: Upload build log + test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reports
+          name: build-log-and-results
           path: |
-            app/build/reports/
+            ci-artifacts/build.log
+            ci-artifacts/*.xml
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Fail if compilation/tests failed
+        if: steps.tests.outcome != 'success'
+        run: exit 1
