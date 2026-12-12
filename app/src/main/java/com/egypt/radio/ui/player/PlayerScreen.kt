@@ -324,7 +324,8 @@ fun PlayerScreen(
                 logoUrl = current.logoUrl,
                 accent = accent,
                 isPlaying = isPlaying,
-                accentAlpha = accent.copy(alpha = 1f)
+                accentAlpha = accent.copy(alpha = 1f),
+                modifier = Modifier.fillMaxWidth(0.74f)
             )
 
             Spacer(Modifier.weight(0.5f))
@@ -613,7 +614,8 @@ private fun ArtworkCard(
     logoUrl: String,
     accent: Color,
     isPlaying: Boolean,
-    accentAlpha: Color
+    accentAlpha: Color,
+    modifier: Modifier = Modifier
 ) {
     val lift by animateDpAsState(
         targetValue = if (isPlaying) 26.dp else 12.dp,
@@ -621,10 +623,11 @@ private fun ArtworkCard(
         label = "artwork_lift"
     )
 
-    Box(contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val cardSize = maxWidth.coerceAtMost(268.dp)
         SoftGlow(
             color = accentAlpha,
-            modifier = Modifier.size(340.dp),
+            modifier = Modifier.size(cardSize * 1.27f),
             intensity = if (isPlaying) 0.55f else 0.30f
         )
 
@@ -641,7 +644,7 @@ private fun ArtworkCard(
 
         Canvas(
             modifier = Modifier
-                .size(332.dp)
+                .size(cardSize * 1.24f)
                 .rotate(if (isPlaying) spin else 0f)
         ) {
             val stroke = 2.5.dp.toPx()
@@ -662,7 +665,7 @@ private fun ArtworkCard(
 
         Surface(
             modifier = Modifier
-                .size(268.dp)
+                .size(cardSize)
                 .offset(y = -lift / 3)
                 .shadow(
                     elevation = if (isPlaying) 34.dp else 18.dp,
