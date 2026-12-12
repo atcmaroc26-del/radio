@@ -418,6 +418,7 @@ fun StationArtwork(station: RadioStation, modifier: Modifier = Modifier) {
 
 @Composable
 fun SearchBar(query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit) {
+    val clearSearchLabel = stringResource(R.string.cd_clear_search)
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -464,7 +465,7 @@ fun SearchBar(query: String, onQueryChange: (String) -> Unit, onClear: () -> Uni
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                         .clickable(onClick = onClear)
-                        .semantics { contentDescription = stringResource(R.string.cd_clear_search) },
+                        .semantics { contentDescription = clearSearchLabel },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
