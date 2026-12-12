@@ -163,7 +163,7 @@ fun MiniPlayer(
                     ) {
                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                         onTogglePlay()
-                    }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 if (isBuffering) {
