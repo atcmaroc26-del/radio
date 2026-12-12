@@ -29,6 +29,7 @@ class RadioRepository @Inject constructor(
     val allStations: Flow<List<RadioStation>> = radioDao.getAllStations()
     val favoriteStations: Flow<List<RadioStation>> = radioDao.getFavoriteStationsAZ()
     val favoriteStationsAZ: Flow<List<RadioStation>> = radioDao.getFavoriteStationsAZ()
+    val favoriteStationsRecent: Flow<List<RadioStation>> = radioDao.getFavoriteStations()
     val favoriteStationsMostPlayed: Flow<List<RadioStation>> = radioDao.getFavoriteStationsMostPlayed()
     val allPlaylists: Flow<List<Playlist>> = radioDao.getAllPlaylists()
     val recentlyPlayed: Flow<List<RadioStation>> = radioDao.getRecentlyPlayed()

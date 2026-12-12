@@ -77,6 +77,7 @@ class PlayerManager @Inject constructor(
 
     private var currentQueue: List<RadioStation> = emptyList()
     private var reconnectAttempt = 0
+    private var listenersAttached = false
 
     init {
         scope.launch { ensureController() }
@@ -101,6 +102,8 @@ class PlayerManager @Inject constructor(
     }
 
     private fun attachListeners(controller: MediaController) {
+        if (listenersAttached) return
+        listenersAttached = true
         controller.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _isPlaying.value = isPlaying
@@ -130,6 +133,7 @@ class PlayerManager @Inject constructor(
                     scheduleReconnect()
                 } else {
                     reconnectAttempt = 0
+                    android.util.Log.w(TAG, "Playback failed: ${error.errorCodeName}", error)
                     _playbackState.value =
                         PlaybackState.Error(error.errorCodeName, canRetry = true)
                 }
@@ -331,6 +335,7 @@ class PlayerManager @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "PlayerManager"
         const val MAX_RECONNECT_ATTEMPTS = 3
     }
 }

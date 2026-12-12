@@ -5,6 +5,7 @@ on:
     branches: ["main", "arena/**"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,8 +16,9 @@ concurrency:
 
 jobs:
   build:
-    name: Lint, test and assemble
+    name: Build, test and lint (debug APK)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -26,34 +28,60 @@ jobs:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml') }}
-          restore-keys: gradle-
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: Make wrapper executable
         run: chmod +x ./gradlew
 
+      # The Android Gradle Plugin installs build-tools/platforms itself, so an
+      # explicit SDK setup action is not required (and was the previous failure).
+      - name: Set up Android SDK location
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Accept SDK licenses
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
 
       - name: Android Lint
-        run: ./gradlew lintDebug --stacktrace
+        run: ./gradlew --no-daemon --stacktrace lintDebug
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
 
-      - name: Upload test report
+      - name: Collect artifacts
+        if: always()
+        run: |
+          mkdir -p ci-artifacts
+          find app/build/outputs -name "*.apk" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
+          find app/build/reports -maxdepth 2 -type d -exec cp -rv {} ci-artifacts/ \; 2>/dev/null || true
+
+      - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest
-          retention-days: 7
+          name: egyptian-radio-debug-apk
+          path: ci-artifacts/**/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload reports (tests + lint)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+          if-no-files-found: warn
+          retention-days: 14

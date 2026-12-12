@@ -50,7 +50,7 @@ class HomeViewModel @Inject constructor(
         .flatMapLatest { sort ->
             when (sort) {
                 LibrarySort.A_Z -> repository.favoriteStationsAZ
-                LibrarySort.RECENT -> repository.favoriteStations
+                LibrarySort.RECENT -> repository.favoriteStationsRecent
                 LibrarySort.MOST_PLAYED -> repository.favoriteStationsMostPlayed
             }
         }

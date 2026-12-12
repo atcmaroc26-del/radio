@@ -5,8 +5,10 @@ import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.data.remote.RadioBrowserApi
 import com.egypt.radio.data.repository.RadioRepository
 import com.egypt.radio.data.repository.SeedStations
+import io.mockk.any
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.match
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.flow.flowOf
@@ -31,7 +33,7 @@ class RadioRepositoryTest {
         val inserted = slot<List<RadioStation>>()
         coVerify(exactly = 1) { dao.insertStations(capture(inserted)) }
         assertEquals(SeedStations.stations.size, inserted.captured.size)
-        // The old implementation called a destructive clear; make sure we never do.
+        // The old implementation deleted every row before re-inserting it.
         coVerify(exactly = 0) { dao.deleteUserStation(any()) }
     }
 
