@@ -394,8 +394,6 @@ fun PlayerScreen(
                 LiveDot(color = accent, active = isPlaying)
             }
             Spacer(Modifier.height(8.dp))
-                }
-            }
         }
     }
 
