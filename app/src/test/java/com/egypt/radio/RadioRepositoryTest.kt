@@ -29,10 +29,15 @@ class RadioRepositoryTest {
         repository.initializeDatabase()
 
         val inserted = slot<List<RadioStation>>()
-        coVerify(exactly = 1) { dao.insertStations(capture(inserted)) }
+        coVerify(exactly = 1) { dao.insertStationsIgnoring(capture(inserted)) }
         assertEquals(SeedStations.stations.size, inserted.captured.size)
         // The old implementation deleted every row before re-inserting it.
         coVerify(exactly = 0) { dao.deleteUserStation(any()) }
+        // Artwork is refreshed for curated rows that gained a logo URL, while
+        // favourites and play counts are left untouched.
+        SeedStations.stations.filter { it.logoUrl.isNotBlank() }.forEach { station ->
+            coVerify(exactly = 1) { dao.updateLogoUrl(station.id, station.logoUrl) }
+        }
     }
 
     @Test
