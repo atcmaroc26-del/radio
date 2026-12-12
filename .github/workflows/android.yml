@@ -1,0 +1,218 @@
+name: Android CI
+
+on:
+  push:
+    branches: ["main", "arena/**"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test and lint (debug APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Prepare build
+        run: |
+          chmod +x ./gradlew
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          mkdir -p ci-artifacts
+
+      - name: Compile and run unit tests
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain testDebugUnitTest 2>&1 | tee ci-artifacts/build.log
+
+      - name: Report annotations
+        if: always()
+        run: |
+          if [ -f ci-artifacts/build.log ]; then
+            grep -E "^e: |Unresolved reference|Execution failed|What went wrong" ci-artifacts/build.log | head -30 | sed 's/^/::error::/' || true
+          fi
+          if ls app/build/test-results/testDebugUnitTest/*.xml >/dev/null 2>&1; then
+            total=$(grep -ho 'tests="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+            fails=$(grep -ho 'failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+            echo "::notice title=Unit tests::$total tests, $fails failures"
+          fi
+
+      - name: Android Lint
+        if: steps.tests.outcome == 'success'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain lintDebug 2>&1 | tee -a ci-artifacts/build.log
+
+      - name: Assemble debug APK
+        if: steps.tests.outcome == 'success'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee -a ci-artifacts/build.log
+
+      - name: Collect artifacts
+        if: always()
+        run: |
+          find app/build/outputs -name "*.apk" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
+          find app/build/test-results -name "*.xml" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
+          ls -la ci-artifacts || true
+
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: egyptian-radio-debug-apk
+          path: ci-artifacts/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload build log and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-and-results
+          path: |
+            ci-artifacts/build.log
+            ci-artifacts/*.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Note APK
+        if: always()
+        run: |
+          if ls ci-artifacts/*.apk >/dev/null 2>&1; then
+            echo "::notice title=Debug APK::$(ls ci-artifacts/*.apk | xargs -n1 basename) ($(du -h ci-artifacts/*.apk | cut -f1))"
+          else
+            echo "::warning title=No APK::The debug APK was not produced"
+          fi
+
+      - name: Fail when compilation or tests failed
+        if: steps.tests.outcome != 'success'
+        run: exit 1
+
+  release:
+    name: Release build (AAB + APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for version tag
+        id: gate
+        run: |
+          if echo "$GITHUB_REF" | grep -qE '^refs/tags/v'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not a version tag ($GITHUB_REF) - release build skipped"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Prepare signing
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          chmod +x ./gradlew
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.jks
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$GITHUB_WORKSPACE/release-keystore.jks" \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+            echo "::notice::Release keystore decoded - bundle will be signed"
+          else
+            echo "::warning::No KEYSTORE_BASE64 secret - building an UNSIGNED bundle"
+          fi
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Build installable APK
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -o pipefail
+          # Minified + debug-key-signed: ~7 MB instead of the 30 MB debug APK,
+          # which is a miserable download on mobile data.
+          ./gradlew --no-daemon --stacktrace --console=plain assembleSideload 2>&1 | tee -a build-release.log
+          mkdir -p sideload
+          cp app/build/outputs/apk/sideload/app-sideload.apk \
+             "sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
+
+      - name: Verify the installable APK
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          APK="sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
+          APKSIGNER=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          echo "::notice title=Install APK::$(basename "$APK") ($(du -h "$APK" | cut -f1))"
+          "$APKSIGNER" verify --print-certs "$APK" > apk-certs.txt 2>&1 \
+            && echo "::notice title=APK signature::Verified v1/v2/v3 signature - installable" \
+            || echo "::error title=APK signature::apksigner verify failed - this APK will not install"
+          head -5 apk-certs.txt || true
+          "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null \
+            | grep -E "^package:" | sed 's/^/::notice title=APK identity::/' || true
+
+      - name: Build bundle and APK
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain bundleRelease assembleRelease 2>&1 | tee build-release.log
+
+      - name: Upload AAB
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: egyptian-radio-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
+
+      - name: Upload release APK
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: egyptian-radio-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+      - name: Attach binaries to the GitHub release
+        if: steps.gate.outputs.run == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          # The debug APK is signed with the CI debug key, so it installs on a
+          # phone straight from the release page. The release APK/AAB stay
+          # unsigned until the Play signing secrets exist.
+          files: |
+            sideload/*.apk
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: false

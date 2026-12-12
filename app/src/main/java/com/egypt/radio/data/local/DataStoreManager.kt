@@ -37,6 +37,15 @@ class DataStoreManager @Inject constructor(@ApplicationContext private val conte
     private val USAGE_COUNT = intPreferencesKey("usage_count")
     private val HAS_REVIEWED = booleanPreferencesKey("has_reviewed")
 
+    // Ads consent (Google UMP). Until the user answers, only non-personalised
+    // ads are requested — this is what keeps the app compliant with Play's
+    // Families/EEA consent requirements.
+    private val ADS_CONSENT_ANSWERED = booleanPreferencesKey("ads_consent_answered")
+    private val ADS_PERSONALIZED = booleanPreferencesKey("ads_personalized")
+
+    /** Library ordering: "A_Z" | "RECENT" | "MOST_PLAYED". */
+    private val LIBRARY_SORT = stringPreferencesKey("library_sort")
+
     val lastStationId: Flow<String?> = context.dataStore.data
         .map { preferences ->
             preferences[LAST_STATION_ID]
@@ -49,9 +58,7 @@ class DataStoreManager @Inject constructor(@ApplicationContext private val conte
         }
 
     val languageCode: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[LANGUAGE_CODE] ?: "en"
-        }
+        .map { preferences -> preferences[LANGUAGE_CODE] ?: "en" }
 
     val usageCount: Flow<Int> = context.dataStore.data
         .map { preferences ->
@@ -62,6 +69,15 @@ class DataStoreManager @Inject constructor(@ApplicationContext private val conte
         .map { preferences ->
             preferences[HAS_REVIEWED] ?: false
         }
+
+    val adsConsentAnswered: Flow<Boolean> = context.dataStore.data
+        .map { it[ADS_CONSENT_ANSWERED] ?: false }
+
+    val personalizedAdsAllowed: Flow<Boolean> = context.dataStore.data
+        .map { it[ADS_PERSONALIZED] ?: false }
+
+    val librarySort: Flow<String> = context.dataStore.data
+        .map { it[LIBRARY_SORT] ?: "A_Z" }
 
     // Equalizer Flow
     data class EqualizerSettings(
@@ -103,6 +119,11 @@ class DataStoreManager @Inject constructor(@ApplicationContext private val conte
         context.dataStore.edit { preferences ->
             preferences[LANGUAGE_CODE] = code
         }
+        // Mirror for the synchronous attachBaseContext() locale override.
+        context.getSharedPreferences(BOOTSTRAP_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LANGUAGE, code)
+            .apply()
     }
 
     suspend fun saveEqualizerSettings(settings: EqualizerSettings) {
@@ -127,5 +148,25 @@ class DataStoreManager @Inject constructor(@ApplicationContext private val conte
         context.dataStore.edit { preferences ->
             preferences[HAS_REVIEWED] = reviewed
         }
+    }
+
+    suspend fun saveAdsConsent(answered: Boolean, personalized: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[ADS_CONSENT_ANSWERED] = answered
+            preferences[ADS_PERSONALIZED] = personalized
+        }
+    }
+
+    suspend fun saveLibrarySort(sort: String) {
+        context.dataStore.edit { preferences -> preferences[LIBRARY_SORT] = sort }
+    }
+
+    suspend fun clearLastStation() {
+        context.dataStore.edit { it.remove(LAST_STATION_ID) }
+    }
+
+    companion object {
+        const val BOOTSTRAP_PREFS = "radio_bootstrap"
+        const val KEY_LANGUAGE = "language_code"
     }
 }

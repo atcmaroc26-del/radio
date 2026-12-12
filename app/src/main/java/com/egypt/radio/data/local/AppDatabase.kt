@@ -8,8 +8,8 @@ import com.egypt.radio.data.model.RadioStation
 
 @Database(
     entities = [RadioStation::class, Playlist::class, PlaylistStationCrossRef::class],
-    version = 5,
-    exportSchema = false
+    version = 7,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun radioDao(): RadioDao

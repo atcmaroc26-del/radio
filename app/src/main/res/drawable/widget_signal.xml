@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static "signal" strip: a row of ticks with a mid bump. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:gravity="center_vertical">
+        <shape android:shape="rectangle">
+            <size android:height="2dp" />
+            <solid android:color="#22000000" />
+        </shape>
+    </item>
+</layer-list>
