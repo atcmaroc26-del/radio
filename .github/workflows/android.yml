@@ -158,6 +158,14 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      - name: Build sideloadable debug APK
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee -a build-release.log
+          mkdir -p sideload
+          cp app/build/outputs/apk/debug/app-debug.apk "sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
+
       - name: Build bundle and APK
         if: steps.gate.outputs.run == 'true'
         run: |
@@ -184,7 +192,11 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          # The debug APK is signed with the CI debug key, so it installs on a
+          # phone straight from the release page. The release APK/AAB stay
+          # unsigned until the Play signing secrets exist.
           files: |
+            sideload/*.apk
             app/build/outputs/bundle/release/*.aab
             app/build/outputs/apk/release/*.apk
           fail_on_unmatched_files: false
