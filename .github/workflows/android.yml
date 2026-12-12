@@ -158,13 +158,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Build sideloadable debug APK
+      - name: Build installable APK
         if: steps.gate.outputs.run == 'true'
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee -a build-release.log
+          # Minified + debug-key-signed: ~7 MB instead of the 30 MB debug APK,
+          # which is a miserable download on mobile data.
+          ./gradlew --no-daemon --stacktrace --console=plain assembleSideload 2>&1 | tee -a build-release.log
           mkdir -p sideload
-          cp app/build/outputs/apk/debug/app-debug.apk "sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
+          cp app/build/outputs/apk/sideload/app-sideload.apk \
+             "sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
 
       - name: Build bundle and APK
         if: steps.gate.outputs.run == 'true'

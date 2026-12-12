@@ -92,6 +92,18 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
+        // A store-identical, signed APK for people installing by hand.
+        // Same applicationId as release (so it installs over/beside nothing),
+        // minified like release, but signed with the throwaway debug key that
+        // CI generates - no signing secrets required. Not for Play upload.
+        create("sideload") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ""
+            versionNameSuffix = "-sideload"
+            isDebuggable = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
