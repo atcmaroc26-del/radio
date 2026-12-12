@@ -232,6 +232,19 @@ class PlayerManager @Inject constructor(
         )
         .build()
 
+    /**
+     * Plays a random station from the current queue, avoiding an immediate
+     * repeat of the one that is playing.
+     */
+    fun shufflePlay() {
+        val pool = currentQueue.filter { it.id != _currentStation.value?.id }
+        if (pool.isEmpty()) {
+            next()
+            return
+        }
+        playStation(pool.random(), currentQueue)
+    }
+
     fun next() {
         val controller = controllerNow ?: return
         when {

@@ -116,17 +116,22 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = greeting.uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            text = greeting,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
                         )
                         // Kept at 24sp so "Egyptian Radio" fits on one line next
                         // to the two header buttons on a 360dp-wide phone.
+                        // Two lines, tight tracking: the reference's brand type
+                        // is the loudest element on the page.
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp),
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 26.sp,
+                                lineHeight = 28.sp,
+                                letterSpacing = (-0.8).sp
+                            ),
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -256,23 +261,13 @@ private fun greetingForHour(hour: Int, isRtl: Boolean): String = when {
 
 @Composable
 fun SectionTitle(text: String) {
-    Row(
-        modifier = Modifier.padding(top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 4.dp, height = 18.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.primary)
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+    )
 }
 
 @Composable
@@ -504,7 +499,7 @@ fun CategoryChips(
 private fun PillChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val bg by animateColorAsState(
-        targetValue = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+        targetValue = if (selected) accent else MaterialTheme.colorScheme.surfaceContainerHigh,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "chip_bg"
     )
@@ -553,16 +548,8 @@ fun StationCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .shadow(10.dp, RoundedCornerShape(24.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            MaterialTheme.colorScheme.surface
-                        )
-                    )
-                )
+                .clip(RoundedCornerShape(26.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             // Artwork fills the tile; broken or missing images fall back to a
             // per-station branded tile (see StationArt).

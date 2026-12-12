@@ -162,6 +162,7 @@ class HomeViewModel @Inject constructor(
     fun togglePlayPause() = playerManager.togglePlayPause()
     fun pause() = playerManager.pause()
     fun next() = playerManager.next()
+    fun shufflePlay() = playerManager.shufflePlay()
     fun previous() = playerManager.previous()
     fun retry() = playerManager.retry()
     fun stop() = playerManager.stop()

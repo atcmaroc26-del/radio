@@ -33,8 +33,10 @@ fun GlassSurface(
     // Near-opaque rather than translucent: this surface floats over scrolling
     // content, and at 40-60% alpha the row underneath showed straight through
     // the mini player. Only a hint of transparency is kept for the "glass" read.
-    val fillTop = tint.copy(alpha = if (isDark) 0.96f else 0.97f)
-    val fillBottom = tint.copy(alpha = if (isDark) 0.92f else 0.94f)
+    // Cards are flat olive panels in the Sonic skin: no gradient, no glass.
+    // A single solid fill reads crisper against the blurred artwork.
+    val fillTop = tint.copy(alpha = if (isDark) 1f else 0.97f)
+    val fillBottom = fillTop
     val borderColor = if (isDark) {
         highlight.copy(alpha = 0.16f)
     } else {

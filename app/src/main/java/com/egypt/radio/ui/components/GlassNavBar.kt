@@ -3,7 +3,6 @@ package com.egypt.radio.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -67,20 +66,21 @@ fun GlassNavBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 14.dp, top = 8.dp)
     ) {
-        // Hairline divider instead of a shadow: crisper on both themes.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-        )
+        // Floating olive pill, like the reference's nav card - not an
+        // edge-to-edge system bar.
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
-                .padding(horizontal = 4.dp),
+                .height(64.dp)
+                .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -93,7 +93,8 @@ fun GlassNavBar(
                 )
             }
         }
-        Box(Modifier.height(navInset))
+        }
+        Box(Modifier.height(navInset + 8.dp))
     }
 }
 
@@ -110,13 +111,13 @@ private fun androidx.compose.foundation.layout.RowScope.NavTab(
         targetValue = if (selected) {
             accent
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
         },
         animationSpec = tween(180),
         label = "nav_color"
     )
-    val capsuleAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
+    val capsuleColor by animateColorAsState(
+        targetValue = if (selected) accent else Color.Transparent,
         animationSpec = tween(180),
         label = "nav_capsule"
     )
@@ -139,12 +140,13 @@ private fun androidx.compose.foundation.layout.RowScope.NavTab(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Capsule behind the icon, in the accent at low alpha.
+            // Selected tab is a solid lime pill with a dark glyph - the same
+            // "one filled control" language as the player's play button.
             Box(
                 modifier = Modifier
-                    .size(width = 44.dp, height = 26.dp)
+                    .size(width = 46.dp, height = 28.dp)
                     .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.12f * capsuleAlpha))
+                    .background(capsuleColor)
             )
             Icon(
                 imageVector = item.icon,
@@ -152,7 +154,7 @@ private fun androidx.compose.foundation.layout.RowScope.NavTab(
                 modifier = Modifier
                     .offset(y = iconLift)
                     .size(22.dp),
-                tint = contentColor
+                tint = if (selected) MaterialTheme.colorScheme.onPrimary else contentColor
             )
         }
         Text(

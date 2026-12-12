@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,7 +56,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,14 +70,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.SubcomposeAsyncImage
-import coil.request.ImageRequest
 import com.egypt.radio.BuildConfig
 import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.ArtworkBackdrop
-import com.egypt.radio.ui.components.GeneratedArtwork
 import com.egypt.radio.ui.components.artworkUrlFor
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
@@ -87,6 +84,8 @@ import com.egypt.radio.ui.home.HomeViewModel
 import com.egypt.radio.ui.theme.deepTone
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 
 /**
  * Now-playing screen.
@@ -188,11 +187,14 @@ fun PlayerScreen(
         ArtworkBackdrop(
             logoUrl = current?.let { artworkUrlFor(it) },
             fallbackColors = listOf(
-                accent.deepTone(0.45f),
-                background,
+                accent.copy(alpha = 1f),
+                MaterialTheme.colorScheme.surface,
                 background
             ),
-            blurRadius = if (isPlaying) 46.dp else 34.dp
+            blurRadius = if (isPlaying) 42.dp else 30.dp,
+            scrim = 0.62f,
+            fadeEnd = 0.58f,
+            showBubbles = true
         )
 
         if (current == null) {
@@ -225,13 +227,12 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassIconButton(onClick = onBackClick) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.cd_back),
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
+                FrostedKey(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    description = stringResource(R.string.cd_back),
+                    onClick = onBackClick,
+                    size = 44.dp
+                )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -246,13 +247,12 @@ fun PlayerScreen(
                 }
 
                 Box {
-                    GlassIconButton(onClick = { showMenu = true }) {
-                        Icon(
-                            Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.cd_more),
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
+                    FrostedKey(
+                        icon = Icons.Rounded.MoreHoriz,
+                        description = stringResource(R.string.cd_more),
+                        onClick = { showMenu = true },
+                        size = 44.dp
+                    )
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
@@ -300,19 +300,10 @@ fun PlayerScreen(
                 }
             }
 
-            Spacer(Modifier.weight(0.55f))
-
-            // Artwork card
-            ArtworkCard(
-                station = current,
-                logoUrl = current.logoUrl,
-                accent = accent,
-                isPlaying = isPlaying,
-                accentAlpha = accent.copy(alpha = 1f),
-                modifier = Modifier.fillMaxWidth(0.74f)
-            )
-
-            Spacer(Modifier.weight(0.5f))
+            // The blurred artwork above is the hero: no artwork card. The type
+            // block sits in the lower half, over the dissolved part of the
+            // image, which is what keeps the layout feeling photographic.
+            Spacer(Modifier.weight(1f))
 
             // Title block
             Column(
@@ -352,72 +343,63 @@ fun PlayerScreen(
 
             Spacer(Modifier.weight(0.4f))
 
-            // Transport dock
-            GlassSurface(
+            // Transport: no panel, no dock - the keys float over the artwork,
+            // as in the reference. The play control is the only filled element.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                shape = RoundedCornerShape(34.dp),
-                tint = MaterialTheme.colorScheme.surfaceContainerHigh
+                    .padding(bottom = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.padding(vertical = 16.dp, horizontal = 12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GhostAction(
-                            icon = if (current.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            description = stringResource(
-                                if (current.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
-                            ),
-                            tint = if (current.isFavorite) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                            },
-                            onClick = { viewModel.toggleFavorite(current) }
-                        )
+                FrostedKey(
+                    icon = Icons.Rounded.Shuffle,
+                    description = stringResource(R.string.shuffle),
+                    onClick = { viewModel.shufflePlay() }
+                )
 
-                        SkipButton(
-                            icon = Icons.Rounded.SkipPrevious,
-                            description = stringResource(R.string.cd_previous),
-                            onClick = { viewModel.previous() }
-                        )
+                FrostedKey(
+                    icon = Icons.Rounded.SkipPrevious,
+                    description = stringResource(R.string.cd_previous),
+                    onClick = { viewModel.previous() }
+                )
 
-                        BigPlayButton(
-                            isPlaying = isPlaying,
-                            isBuffering = isBuffering,
-                            accent = accent,
-                            description = stringResource(
-                                if (isPlaying) R.string.cd_pause else R.string.cd_play
-                            ),
-                            onClick = { viewModel.togglePlayPause() }
-                        )
+                PlayKey(
+                    isPlaying = isPlaying,
+                    isBuffering = isBuffering,
+                    accent = accent,
+                    description = stringResource(
+                        if (isPlaying) R.string.cd_pause else R.string.cd_play
+                    ),
+                    onClick = { viewModel.togglePlayPause() }
+                )
 
-                        SkipButton(
-                            icon = Icons.Rounded.SkipNext,
-                            description = stringResource(R.string.cd_next),
-                            onClick = { viewModel.next() }
-                        )
+                FrostedKey(
+                    icon = Icons.Rounded.SkipNext,
+                    description = stringResource(R.string.cd_next),
+                    onClick = { viewModel.next() }
+                )
 
-                        GhostAction(
-                            icon = Icons.Default.Share,
-                            description = stringResource(R.string.share),
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            onClick = { shareStation(context, current) }
-                        )
-                    }
+                FrostedKey(
+                    icon = if (current.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    description = stringResource(
+                        if (current.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
+                    ),
+                    tint = if (current.isFavorite) accent else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
+                    onClick = { viewModel.toggleFavorite(current) }
+                )
+            }
 
-                    Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LiveDot(color = accent, active = isPlaying)
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LiveDot(color = accent, active = isPlaying)
+            }
+            Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -594,122 +576,6 @@ fun PlayerScreen(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun ArtworkCard(
-    station: RadioStation,
-    logoUrl: String,
-    accent: Color,
-    isPlaying: Boolean,
-    accentAlpha: Color,
-    modifier: Modifier = Modifier
-) {
-    // No hard-coded dp here: the card is a square sized from the width the
-    // caller gives it, so narrow and short screens both fit.
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        val side = maxWidth.coerceAtLeast(120.dp)
-        val corner = side * 0.14f
-        val glowAlpha = if (isPlaying) 0.55f else 0.30f
-
-        Box(
-            modifier = Modifier
-                .size(side * 1.16f)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            accentAlpha.copy(alpha = 0.32f * glowAlpha),
-                            accentAlpha.copy(alpha = 0.10f * glowAlpha),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-
-        val spin by rememberInfiniteTransition(label = "ring").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(14000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "ring_spin"
-        )
-
-        Canvas(
-            modifier = Modifier
-                .size(side * 1.10f)
-                .rotate(if (isPlaying) spin else 0f)
-        ) {
-            val stroke = 2.5.dp.toPx()
-            drawCircle(
-                brush = Brush.sweepGradient(
-                    listOf(
-                        accent.copy(alpha = 0f),
-                        accent.copy(alpha = 0.55f),
-                        accent.copy(alpha = 0f),
-                        accent.copy(alpha = 0.35f),
-                        accent.copy(alpha = 0f)
-                    )
-                ),
-                radius = size.minDimension / 2f - stroke,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
-            )
-        }
-
-        Surface(
-            modifier = Modifier
-                .size(side)
-                .shadow(
-                    elevation = if (isPlaying) 30.dp else 16.dp,
-                    shape = RoundedCornerShape(corner),
-                    spotColor = accent.copy(alpha = 0.75f)
-                ),
-            shape = RoundedCornerShape(corner),
-            color = Color(0xFFFCFBF9)
-        ) {
-            Box(Modifier.fillMaxSize()) {
-                // Always draw the station's generated cover first; a real logo
-                // then draws on top, inset (logos are square with transparent
-                // padding, so cropping would cut the wordmark).
-                GeneratedArtwork(
-                    seed = station.id,
-                    modifier = Modifier.fillMaxSize(),
-                    cornerRadius = corner,
-                    iconSize = side * 0.30f
-                )
-
-                if (logoUrl.isNotBlank()) {
-                    SubcomposeAsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(logoUrl)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = stringResource(R.string.cd_station_logo),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(side * 0.13f)
-                            .clip(RoundedCornerShape(corner * 0.45f)),
-                        contentScale = ContentScale.Fit,
-                        loading = { },
-                        error = { }
-                    )
-                }
-
-                // A whisper of the accent across the bottom edge ties the card
-                // to the blurred backdrop behind it.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.75f to Color.Transparent,
-                                1f to accent.copy(alpha = 0.10f)
-                            )
-                        )
-                )
-            }
-        }
-    }
-}
-@Composable
 private fun StatusPill(text: String, accent: Color) {
     Surface(
         color = accent.copy(alpha = 0.16f),
@@ -726,89 +592,57 @@ private fun StatusPill(text: String, accent: Color) {
     }
 }
 
+/**
+ * Frosted circular key. On the blurred artwork these read as glass discs: a
+ * white veil, a hairline rim, and the glyph on top. No shadow - the blur
+ * already provides the depth.
+ */
 @Composable
-private fun GlassIconButton(
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    GlassSurface(
-        modifier = Modifier.size(44.dp),
-        shape = CircleShape,
-        tint = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SkipButton(
+private fun FrostedKey(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onBackground,
+    size: androidx.compose.ui.unit.Dp = 52.dp
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.85f else 1f, label = "skip_scale")
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "frosted_scale"
+    )
 
     Box(
         modifier = Modifier
-            .size(52.dp)
+            .size(size)
             .scale(scale)
             .clip(CircleShape)
-            .semantics { contentDescription = description }
+            .background(Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick
-            ),
+            )
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            icon,
-            contentDescription = description,
-            modifier = Modifier.size(34.dp),
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint.copy(alpha = 0.9f),
+            modifier = Modifier.size(size * 0.42f)
         )
     }
 }
 
+/**
+ * The primary action: a large lime disc with a soft halo, exactly the "one
+ * filled control per screen" rule from the reference.
+ */
 @Composable
-private fun GhostAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .semantics { contentDescription = description }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
-    }
-}
-
-@Composable
-private fun BigPlayButton(
+private fun PlayKey(
     isPlaying: Boolean,
     isBuffering: Boolean,
     accent: Color,
@@ -818,64 +652,59 @@ private fun BigPlayButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
         label = "play_scale"
     )
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val glow by pulse.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
-        label = "glow"
+    val pulse = rememberInfiniteTransition(label = "halo")
+    val halo by pulse.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Reverse),
+        label = "halo_scale"
     )
 
     Box(contentAlignment = Alignment.Center) {
         if (isPlaying) {
             Box(
                 Modifier
-                    .size(92.dp)
-                    .graphicsLayer { scaleX = glow; scaleY = glow; alpha = 0.35f }
+                    .size(96.dp)
+                    .graphicsLayer { scaleX = halo; scaleY = halo; alpha = 0.16f }
                     .background(accent, CircleShape)
             )
         }
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(76.dp)
                 .scale(scale)
-                .shadow(18.dp, CircleShape, spotColor = accent)
+                .shadow(24.dp, CircleShape, spotColor = accent.copy(alpha = 0.8f))
                 .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(accent, accent.deepTone(0.72f))
-                    )
-                )
-                .semantics { contentDescription = description }
+                .background(accent)
                 .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick
+                )
+                .semantics { contentDescription = description },
             contentAlignment = Alignment.Center
         ) {
             if (isBuffering) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(30.dp),
-                    color = Color.White,
-                    strokeWidth = 3.dp
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 2.5.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(38.dp)
                 )
             }
         }
     }
 }
-
 
 @Composable
 private fun StatusLine(
