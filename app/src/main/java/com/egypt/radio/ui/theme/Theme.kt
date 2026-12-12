@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.egypt.radio.data.local.ThemeState
+import kotlin.math.roundToInt
 
 private val DarkColorScheme = darkColorScheme(
     primary = Emerald500,
@@ -47,13 +48,16 @@ val LocalDynamicPrimary = staticCompositionLocalOf { Emerald500 }
  * its luminance into a range that keeps WCAG AA contrast with white/black text.
  */
 private fun Color.ensureContrast(isDarkTheme: Boolean): Color {
-    val hsl = FloatArray(3)
-    android.graphics.Color.colorToHSL(toArgb(), hsl)
-    hsl[2] = if (isDarkTheme) hsl[2].coerceIn(0.42f, 0.68f) else hsl[2].coerceIn(0.28f, 0.46f)
-    // Drop saturation on very saturated art so text stays legible.
-    hsl[1] = hsl[1].coerceIn(0.15f, 0.85f)
-    return Color(android.graphics.Color.HSLToColor(hsl))
+    val hsv = FloatArray(3)
+    android.graphics.Color.RGBToHSV(red.toArgb255(), green.toArgb255(), blue.toArgb255(), hsv)
+    // Keep the hue from the artwork, but clamp brightness so that either white
+    // or black text on this colour keeps a readable contrast ratio.
+    hsv[2] = if (isDarkTheme) hsv[2].coerceIn(0.55f, 0.80f) else hsv[2].coerceIn(0.25f, 0.45f)
+    hsv[1] = hsv[1].coerceIn(0.15f, 0.85f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
+
+private fun Float.toArgb255(): Int = (coerceIn(0f, 1f) * 255f).roundToInt()
 
 @Composable
 fun RadioTheme(
