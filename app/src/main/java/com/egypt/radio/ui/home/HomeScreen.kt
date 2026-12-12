@@ -29,7 +29,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -381,7 +380,12 @@ fun RecentStationChip(station: RadioStation, isRtl: Boolean, onClick: () -> Unit
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        StationArtwork(station = station, modifier = Modifier.size(72.dp))
+        StationArt(
+            station = station,
+            modifier = Modifier.size(72.dp),
+            cornerRadius = 20.dp,
+            iconSize = 26.dp
+        )
         Spacer(Modifier.height(6.dp))
         Text(
             text = name,
@@ -553,13 +557,13 @@ fun StationCard(
         ) {
             // Artwork fills the tile; broken or missing images fall back to a
             // per-station branded tile (see StationArt).
+            // Edge-to-edge inside the tile: the artwork is the card, exactly
+            // as in the reference grid.
             StationArt(
                 station = station,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp),
-                cornerRadius = 18.dp,
-                iconSize = 44.dp
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 26.dp,
+                iconSize = 46.dp
             )
 
             IconButton(

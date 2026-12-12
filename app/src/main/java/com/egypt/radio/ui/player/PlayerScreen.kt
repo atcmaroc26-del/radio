@@ -3,9 +3,7 @@ package com.egypt.radio.ui.player
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -14,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -36,7 +33,6 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -52,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,11 +72,9 @@ import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.ArtworkBackdrop
 import com.egypt.radio.ui.components.artworkUrlFor
 import com.egypt.radio.ui.components.EmptyState
-import com.egypt.radio.ui.components.GlassSurface
 import com.egypt.radio.ui.components.Waveform
 import com.egypt.radio.ui.player.rememberArtworkColor
 import com.egypt.radio.ui.home.HomeViewModel
-import com.egypt.radio.ui.theme.deepTone
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.border
@@ -90,9 +83,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 /**
  * Now-playing screen.
  *
- * Visual language: full-bleed artwork-tinted gradient, an artwork card that
- * rises on play, glass transport controls docked at the bottom, and a live
- * waveform instead of a decorative spinner. Behaviour (queue, retry,
+ * Visual language: the station artwork, blurred, as a full-bleed hero that
+ * dissolves into the dark olive page; drifting frosted bubbles over it; the
+ * type block low on the screen; and a single row of floating keys with one
+ * large lime play disc. No panels, no docked bars. Behaviour (queue, retry,
  * sleep timer, share, report) is unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -20,7 +20,8 @@ import com.egypt.radio.data.local.ThemeState
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------------
-// Dark: layered ink with an amber "on air" accent.
+// Dark: the "Sonic" skin - near-black olive ground, flat olive cards and one
+// chartreuse accent. Colours sampled from the supplied reference.
 // ---------------------------------------------------------------------------
 private val DarkColors = darkColorScheme(
     primary = Lime400,
@@ -57,7 +58,7 @@ private val DarkColors = darkColorScheme(
 )
 
 // ---------------------------------------------------------------------------
-// Light: warm paper, terracotta accent.
+// Light: warm paper, terracotta accent. (Legacy - the app ships dark.)
 // ---------------------------------------------------------------------------
 private val LightColors = lightColorScheme(
     primary = Terracotta600,
@@ -133,14 +134,23 @@ fun RadioTheme(
     val base = if (darkTheme) DarkColors else LightColors
 
     val animatedPrimary by animateColorAsState(
-        targetValue = (dynamicColor ?: base.primary).ensureContrast(darkTheme),
+        // The theme's own accent is used verbatim; only artwork-derived colours
+        // get their brightness clamped for legibility.
+        targetValue = dynamicColor?.ensureContrast(darkTheme) ?: base.primary,
         animationSpec = tween(900),
         label = "dynamic_primary"
     )
 
     val scheme = base.copy(
         primary = animatedPrimary,
-        onPrimary = if (animatedPrimary.luminance() > 0.55f) Color(0xFF221400) else Color.White,
+        // Keep the skin's own ink on the accent; only clamp derived colours.
+        onPrimary = if (dynamicColor == null) {
+            base.onPrimary
+        } else if (animatedPrimary.luminance() > 0.55f) {
+            Color(0xFF14180A)
+        } else {
+            Color.White
+        },
         onSurface = base.onSurface,
         onBackground = base.onBackground
     )

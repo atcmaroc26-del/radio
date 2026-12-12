@@ -186,9 +186,9 @@ class MainActivity : ComponentActivity() {
                             // floating mini player never covers the last row.
                             val mainContentPadding =
                                 if (onMainRoute && currentStation != null && !isPlayerVisible) {
-                                    262.dp
+                                    292.dp
                                 } else {
-                                    140.dp
+                                    170.dp
                                 }
 
                             NavHost(
