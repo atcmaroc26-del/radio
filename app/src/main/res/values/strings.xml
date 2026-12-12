@@ -102,6 +102,7 @@
     <string name="ads_personalized">Personalised ads allowed</string>
     <string name="about_version">%1$s · %2$s</string>
     <string name="privacy_short">Tap to read the full policy</string>
+    <string name="privacy_link_subtitle">Opens the full policy on our website</string>
     <string name="open_link_failed">No app available to open this link</string>
 
     <!-- Settings subtitles -->

@@ -19,10 +19,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -34,9 +32,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +63,8 @@ import androidx.navigation.compose.rememberNavController
 import com.egypt.radio.ads.AdsManager
 import com.egypt.radio.ads.GoogleConsentManager
 import com.egypt.radio.ads.BannerAd
+import com.egypt.radio.ui.components.GlassNavBar
+import com.egypt.radio.ui.components.GlassNavItem
 import com.egypt.radio.ui.directory.DirectoryScreen
 import com.egypt.radio.ui.home.HomeScreen
 import com.egypt.radio.ui.home.HomeViewModel
@@ -154,39 +151,20 @@ class MainActivity : ComponentActivity() {
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         bottomBar = {
                             if (onMainRoute && !isPlayerVisible) {
-                                NavigationBar(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    windowInsets = WindowInsets.navigationBars
-                                ) {
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                        label = { Text(stringResource(R.string.home)) },
-                                        selected = currentDestination?.hierarchy?.any { it.route == "home" } == true,
-                                        onClick = { navController.navigateTopLevel("home") },
-                                        colors = navItemColors()
-                                    )
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.Default.Favorite, contentDescription = null) },
-                                        label = { Text(stringResource(R.string.favorites)) },
-                                        selected = currentDestination?.hierarchy?.any { it.route == "liked" } == true,
-                                        onClick = { navController.navigateTopLevel("liked") },
-                                        colors = navItemColors()
-                                    )
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
-                                        label = { Text(stringResource(R.string.playlists)) },
-                                        selected = currentDestination?.hierarchy?.any { it.route == "playlists" } == true,
-                                        onClick = { navController.navigateTopLevel("playlists") },
-                                        colors = navItemColors()
-                                    )
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                        label = { Text(stringResource(R.string.settings)) },
-                                        selected = currentDestination?.hierarchy?.any { it.route == "settings" } == true,
-                                        onClick = { navController.navigateTopLevel("settings") },
-                                        colors = navItemColors()
-                                    )
-                                }
+                                GlassNavBar(
+                                    items = listOf(
+                                        GlassNavItem("home", stringResource(R.string.home), Icons.Default.Home),
+                                        GlassNavItem("liked", stringResource(R.string.favorites), Icons.Default.Favorite),
+                                        GlassNavItem(
+                                            "playlists",
+                                            stringResource(R.string.playlists),
+                                            Icons.AutoMirrored.Filled.PlaylistPlay
+                                        ),
+                                        GlassNavItem("settings", stringResource(R.string.settings), Icons.Default.Settings)
+                                    ),
+                                    selectedRoute = currentDestination?.route,
+                                    onSelect = { route -> navController.navigateTopLevel(route) }
+                                )
                             }
                         }
                     ) { paddingValues ->
@@ -373,15 +351,6 @@ private fun androidx.navigation.NavHostController.navigateTopLevel(route: String
         restoreState = true
     }
 }
-
-@Composable
-private fun navItemColors() = NavigationBarItemDefaults.colors(
-    selectedIconColor = MaterialTheme.colorScheme.primary,
-    selectedTextColor = MaterialTheme.colorScheme.primary,
-    unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-    unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-)
 
 private fun openPlayListing(context: android.content.Context) {
     val market = Intent(Intent.ACTION_VIEW).apply {

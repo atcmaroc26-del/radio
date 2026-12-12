@@ -2,11 +2,18 @@ package com.egypt.radio.ui.player
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,7 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -38,6 +45,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -67,11 +75,24 @@ import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.EmptyState
+import com.egypt.radio.ui.components.GlassSurface
 import com.egypt.radio.ui.components.ShimmerItem
+import com.egypt.radio.ui.components.SoftGlow
+import com.egypt.radio.ui.components.Waveform
+import com.egypt.radio.ui.player.rememberArtworkColor
 import com.egypt.radio.ui.home.HomeViewModel
+import com.egypt.radio.ui.theme.deepTone
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+/**
+ * Now-playing screen.
+ *
+ * Visual language: full-bleed artwork-tinted gradient, an artwork card that
+ * rises on play, glass transport controls docked at the bottom, and a live
+ * waveform instead of a decorative spinner. Behaviour (queue, retry,
+ * sleep timer, share, report) is unchanged.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
@@ -91,8 +112,7 @@ fun PlayerScreen(
     val sleepTimerRemaining by viewModel.sleepTimerRemaining.collectAsState()
 
     val context = LocalContext.current
-    val layoutDirection = LocalLayoutDirection.current
-    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     var showMenu by remember { mutableStateOf(false) }
     var showStationInfo by remember { mutableStateOf(false) }
@@ -101,10 +121,14 @@ fun PlayerScreen(
     var showReportDialog by remember { mutableStateOf(false) }
 
     val artworkColor = rememberArtworkColor(station?.logoUrl)
-    val primaryColor by animateColorAsState(
-        targetValue = if (artworkColor != Color.Transparent) artworkColor else MaterialTheme.colorScheme.primary,
-        animationSpec = tween(600),
-        label = "player_accent"
+    val accent by animateColorAsState(
+        targetValue = if (artworkColor != Color.Transparent) {
+            artworkColor
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = tween(700),
+        label = "accent"
     )
 
     val density = LocalDensity.current
@@ -114,11 +138,11 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
 
     val current = station
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .offset { IntOffset(0, offsetY.value.roundToInt()) }
-            .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
@@ -128,32 +152,60 @@ fun PlayerScreen(
                         }
                     },
                     onDragEnd = {
-                        if (offsetY.value > screenHeight * 0.2f) {
+                        if (offsetY.value > screenHeight * 0.18f) {
                             scope.launch {
-                                offsetY.animateTo(screenHeight, tween(250))
+                                offsetY.animateTo(screenHeight, tween(220))
                                 onBackClick()
                                 offsetY.snapTo(0f)
                             }
                         } else {
                             scope.launch {
-                                offsetY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioLowBouncy))
+                                offsetY.animateTo(
+                                    0f,
+                                    spring(dampingRatio = Spring.DampingRatioLowBouncy)
+                                )
                             }
                         }
                     }
                 )
             }
     ) {
-        // Ambient gradient derived from artwork (already contrast-safe for text).
+        // ------------------------------------------------ background
+        val background = MaterialTheme.colorScheme.background
         Box(
-            modifier = Modifier
+            Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            primaryColor.copy(alpha = 0.22f),
-                            MaterialTheme.colorScheme.background,
-                            MaterialTheme.colorScheme.background
-                        )
+                        0f to accent.copy(alpha = 0.55f),
+                        0.35f to accent.copy(alpha = 0.18f),
+                        0.62f to background,
+                        1f to background
+                    )
+                )
+        )
+        // Radial warm bloom behind the artwork.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(520.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
+                        center = Offset(500f, 380f),
+                        radius = 900f
+                    )
+                )
+        )
+        // Vignette so the glass panels read against bright artwork.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
+                        startY = 0f,
+                        endY = 900f
                     )
                 )
         )
@@ -167,10 +219,12 @@ fun PlayerScreen(
             return@Box
         }
 
-        val displayName = if (isRtl && current.arabicName.isNotEmpty()) current.arabicName else current.name
+        val displayName =
+            if (isRtl && current.arabicName.isNotEmpty()) current.arabicName else current.name
         val displayCategory =
             if (isRtl && current.arabicCategory.isNotEmpty()) current.arabicCategory else current.category
 
+        // ------------------------------------------------ foreground
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -178,12 +232,15 @@ fun PlayerScreen(
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Top bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBackClick) {
+                GlassIconButton(onClick = onBackClick) {
                     Icon(
                         Icons.Rounded.KeyboardArrowDown,
                         contentDescription = stringResource(R.string.cd_back),
@@ -193,63 +250,54 @@ fun PlayerScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = stringResource(R.string.now_playing).uppercase(),
+                        text = stringResource(R.string.now_playing),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                         letterSpacing = if (isRtl) 0.sp else 2.sp
                     )
-                    sleepTimerRemaining?.let { SleepTimerBadge(remainingMinutes = it, color = primaryColor) }
+                    sleepTimerRemaining?.let {
+                        SleepTimerBadge(remainingMinutes = it, color = accent)
+                    }
                 }
 
                 Box {
-                    IconButton(onClick = { showMenu = true }) {
+                    GlassIconButton(onClick = { showMenu = true }) {
                         Icon(
-                            Icons.Rounded.MoreVert,
+                            Icons.Rounded.MoreHoriz,
                             contentDescription = stringResource(R.string.cd_more),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.add_to_playlist)) },
-                            onClick = {
-                                showMenu = false
-                                showPlaylistSelection = true
-                            },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) }
+                            onClick = { showMenu = false; showPlaylistSelection = true },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.share)) },
-                            onClick = {
-                                showMenu = false
-                                shareStation(context, current)
-                            },
-                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) }
+                            onClick = { showMenu = false; shareStation(context, current) },
+                            leadingIcon = { Icon(Icons.Default.Share, null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.station_info)) },
-                            onClick = {
-                                showMenu = false
-                                showStationInfo = true
-                            },
-                            leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) }
+                            onClick = { showMenu = false; showStationInfo = true },
+                            leadingIcon = { Icon(Icons.Default.Info, null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.sleep_timer)) },
-                            onClick = {
-                                showMenu = false
-                                showSleepTimerMenu = true
-                            },
-                            leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) }
+                            onClick = { showMenu = false; showSleepTimerMenu = true },
+                            leadingIcon = { Icon(Icons.Default.Timer, null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.report_issue)) },
-                            onClick = {
-                                showMenu = false
-                                showReportDialog = true
-                            },
-                            leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) }
+                            onClick = { showMenu = false; showReportDialog = true },
+                            leadingIcon = { Icon(Icons.Default.Refresh, null) }
                         )
                         if (current.isUserAdded) {
                             DropdownMenuItem(
@@ -260,154 +308,135 @@ fun PlayerScreen(
                                     viewModel.stop()
                                     onBackClick()
                                 },
-                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) }
+                                leadingIcon = { Icon(Icons.Default.Delete, null) }
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.weight(0.3f))
+            Spacer(Modifier.weight(0.55f))
 
-            // Artwork
-            Box(contentAlignment = Alignment.Center) {
-                if (isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .size(280.dp)
-                            .background(primaryColor.copy(alpha = 0.18f), CircleShape)
-                    )
-                }
-                Surface(
-                    modifier = Modifier
-                        .size(250.dp)
-                        .shadow(24.dp, RoundedCornerShape(36.dp), spotColor = primaryColor),
-                    shape = RoundedCornerShape(36.dp),
-                    color = Color.White
-                ) {
-                    SubcomposeAsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(current.logoUrl.ifBlank { null })
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = stringResource(R.string.cd_station_logo),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentScale = ContentScale.Fit,
-                        loading = { ShimmerItem(modifier = Modifier.fillMaxSize()) },
-                        error = { StationLogoFallback() }
-                    )
-                }
-            }
-
-            Spacer(Modifier.weight(0.35f))
-
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                letterSpacing = if (isRtl) 0.sp else (-0.5).sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            // Artwork card
+            ArtworkCard(
+                logoUrl = current.logoUrl,
+                accent = accent,
+                isPlaying = isPlaying,
+                accentAlpha = accent.copy(alpha = 1f)
             )
 
-            if (displayCategory.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    color = primaryColor.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = displayCategory.uppercase(),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = primaryColor,
-                        fontWeight = FontWeight.Bold
-                    )
+            Spacer(Modifier.weight(0.5f))
+
+            // Title block
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                if (displayCategory.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    StatusPill(text = displayCategory.uppercase(), accent = accent)
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // Live status / error surface
+            Waveform(
+                isPlaying = isPlaying && playbackState !is PlaybackState.Error,
+                color = accent,
+                height = 56.dp
+            )
+
             StatusLine(
                 playbackState = playbackState,
                 isBuffering = isBuffering,
                 isPlaying = isPlaying,
-                accent = primaryColor,
+                accent = accent,
                 onRetry = { viewModel.retry() }
             )
 
-            Spacer(Modifier.weight(0.25f))
+            Spacer(Modifier.weight(0.4f))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+            // Transport dock
+            GlassSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                shape = RoundedCornerShape(34.dp),
+                tint = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
-                IconButton(onClick = { viewModel.toggleFavorite(current) }) {
-                    val isFavorite = current.isFavorite
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = stringResource(
-                            if (isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
-                        ),
-                        tint = if (isFavorite) MaterialTheme.colorScheme.error else
-                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                Column(Modifier.padding(vertical = 16.dp, horizontal = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GhostAction(
+                            icon = if (current.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            description = stringResource(
+                                if (current.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
+                            ),
+                            tint = if (current.isFavorite) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            },
+                            onClick = { viewModel.toggleFavorite(current) }
+                        )
 
-                // Hardware-accurate next/previous: these drive the real queue.
-                IconButton(onClick = { viewModel.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        Icons.Rounded.SkipPrevious,
-                        contentDescription = stringResource(R.string.cd_previous),
-                        modifier = Modifier.size(44.dp),
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
+                        SkipButton(
+                            icon = Icons.Rounded.SkipPrevious,
+                            description = stringResource(R.string.cd_previous),
+                            onClick = { viewModel.previous() }
+                        )
 
-                PlayButton(
-                    isPlaying = isPlaying,
-                    isBuffering = isBuffering,
-                    color = primaryColor,
-                    contentDescription = stringResource(
-                        if (isPlaying) R.string.cd_pause else R.string.cd_play
-                    ),
-                    onClick = { viewModel.togglePlayPause() }
-                )
+                        BigPlayButton(
+                            isPlaying = isPlaying,
+                            isBuffering = isBuffering,
+                            accent = accent,
+                            description = stringResource(
+                                if (isPlaying) R.string.cd_pause else R.string.cd_play
+                            ),
+                            onClick = { viewModel.togglePlayPause() }
+                        )
 
-                IconButton(onClick = { viewModel.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.cd_next),
-                        modifier = Modifier.size(44.dp),
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
+                        SkipButton(
+                            icon = Icons.Rounded.SkipNext,
+                            description = stringResource(R.string.cd_next),
+                            onClick = { viewModel.next() }
+                        )
 
-                IconButton(
-                    onClick = { shareStation(context, current) },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Share,
-                        contentDescription = stringResource(R.string.share),
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                        modifier = Modifier.size(26.dp)
-                    )
+                        GhostAction(
+                            icon = Icons.Default.Share,
+                            description = stringResource(R.string.share),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            onClick = { shareStation(context, current) }
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiveDot(color = accent, active = isPlaying)
+                    }
                 }
             }
-
-            Spacer(Modifier.height(32.dp))
         }
     }
 
+    // ---------------------------------------------------------------- dialogs
     if (showStationInfo && station != null) {
         val info = station!!
         AlertDialog(
@@ -451,8 +480,6 @@ fun PlayerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showReportDialog = false
-                    // Opens the user's mail app with the details pre-filled; no
-                    // silent telemetry, nothing leaves the device unless sent.
                     sendReport(context, station)
                 }) { Text(stringResource(R.string.send_report)) }
             },
@@ -470,60 +497,58 @@ fun PlayerScreen(
             onDismissRequest = { showSleepTimerMenu = false },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Timer, contentDescription = null, tint = primaryColor)
+                    Icon(Icons.Default.Timer, contentDescription = null, tint = accent)
                     Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.sleep_timer), fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.sleep_timer), fontWeight = FontWeight.Bold)
                 }
             },
             text = {
-                Column {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                        items(options) { minutes ->
-                            Surface(
-                                onClick = {
-                                    viewModel.setSleepTimer(minutes)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.timer_activated, minutes),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    showSleepTimerMenu = false
-                                },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        stringResource(R.string.minutes, minutes),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-                                    )
-                                }
-                            }
-                        }
-                        item {
-                            TextButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    viewModel.setSleepTimer(0)
-                                    showSleepTimerMenu = false
-                                }
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    items(options) { minutes ->
+                        Surface(
+                            onClick = {
+                                viewModel.setSleepTimer(minutes)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.timer_activated, minutes),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                showSleepTimerMenu = false
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    stringResource(R.string.cancel_timer),
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Bold
+                                    stringResource(R.string.minutes, minutes),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                                 )
                             }
+                        }
+                    }
+                    item {
+                        TextButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                viewModel.setSleepTimer(0)
+                                showSleepTimerMenu = false
+                            }
+                        ) {
+                            Text(
+                                stringResource(R.string.cancel_timer),
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -535,9 +560,7 @@ fun PlayerScreen(
     if (showPlaylistSelection && current != null) {
         AlertDialog(
             onDismissRequest = { showPlaylistSelection = false },
-            title = {
-                Text(stringResource(R.string.add_station_to_playlist, current.name))
-            },
+            title = { Text(stringResource(R.string.add_station_to_playlist, current.name)) },
             text = {
                 if (playlists.isEmpty()) {
                     Text(stringResource(R.string.no_playlists))
@@ -579,15 +602,262 @@ fun PlayerScreen(
     }
 }
 
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
 @Composable
-private fun StationLogoFallback() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Icon(
-            Icons.Rounded.PlayArrow,
-            contentDescription = null,
-            modifier = Modifier.size(72.dp),
-            tint = Color.LightGray
+private fun ArtworkCard(
+    logoUrl: String,
+    accent: Color,
+    isPlaying: Boolean,
+    accentAlpha: Color
+) {
+    val lift by animateDpAsState(
+        targetValue = if (isPlaying) 26.dp else 12.dp,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
+        label = "artwork_lift"
+    )
+
+    Box(contentAlignment = Alignment.Center) {
+        SoftGlow(
+            color = accentAlpha,
+            modifier = Modifier.size(340.dp),
+            intensity = if (isPlaying) 0.55f else 0.30f
         )
+
+        // Rotating accent ring — reads as "spinning" without rotating the artwork.
+        val spin by rememberInfiniteTransition(label = "ring").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ring_spin"
+        )
+
+        Canvas(
+            modifier = Modifier
+                .size(332.dp)
+                .rotate(if (isPlaying) spin else 0f)
+        ) {
+            val stroke = 2.5.dp.toPx()
+            drawCircle(
+                brush = Brush.sweepGradient(
+                    listOf(
+                        accent.copy(alpha = 0f),
+                        accent.copy(alpha = 0.55f),
+                        accent.copy(alpha = 0f),
+                        accent.copy(alpha = 0.35f),
+                        accent.copy(alpha = 0f)
+                    )
+                ),
+                radius = size.minDimension / 2f - stroke,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .size(268.dp)
+                .offset(y = -lift / 3)
+                .shadow(
+                    elevation = if (isPlaying) 34.dp else 18.dp,
+                    shape = RoundedCornerShape(38.dp),
+                    spotColor = accent.copy(alpha = 0.75f)
+                ),
+            shape = RoundedCornerShape(38.dp),
+            color = Color(0xFFFCFBF9)
+        ) {
+            SubcomposeAsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(logoUrl.ifBlank { null })
+                    .crossfade(true)
+                    .build(),
+                contentDescription = stringResource(R.string.cd_station_logo),
+                modifier = Modifier.fillMaxSize().padding(26.dp),
+                contentScale = ContentScale.Fit,
+                loading = { ShimmerItem(modifier = Modifier.fillMaxSize()) },
+                error = {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(72.dp),
+                            tint = Color(0xFFB9B3AA)
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(text: String, accent: Color) {
+    Surface(
+        color = accent.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun GlassIconButton(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    GlassSurface(
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SkipButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.85f else 1f, label = "skip_scale")
+
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .scale(scale)
+            .clip(CircleShape)
+            .semantics { contentDescription = description }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            modifier = Modifier.size(34.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+        )
+    }
+}
+
+@Composable
+private fun GhostAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .semantics { contentDescription = description }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun BigPlayButton(
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    accent: Color,
+    description: String,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.9f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "play_scale"
+    )
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val glow by pulse.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
+        label = "glow"
+    )
+
+    Box(contentAlignment = Alignment.Center) {
+        if (isPlaying) {
+            Box(
+                Modifier
+                    .size(92.dp)
+                    .graphicsLayer { scaleX = glow; scaleY = glow; alpha = 0.35f }
+                    .background(accent, CircleShape)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .scale(scale)
+                .shadow(18.dp, CircleShape, spotColor = accent)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(accent, accent.deepTone(0.72f))
+                    )
+                )
+                .semantics { contentDescription = description }
+                .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(30.dp),
+                    color = Color.White,
+                    strokeWidth = 3.dp
+                )
+            } else {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+        }
     }
 }
 
@@ -601,7 +871,10 @@ private fun StatusLine(
 ) {
     when (playbackState) {
         is PlaybackState.Error -> {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 10.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.stream_error_title),
                     style = MaterialTheme.typography.titleSmall,
@@ -612,11 +885,11 @@ private fun StatusLine(
                 Text(
                     text = stringResource(R.string.stream_error_body),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = onRetry, shape = RoundedCornerShape(12.dp)) {
+                Spacer(Modifier.height(10.dp))
+                FilledTonalButton(onClick = onRetry, shape = RoundedCornerShape(50)) {
                     Text(stringResource(R.string.retry))
                 }
             }
@@ -630,15 +903,19 @@ private fun StatusLine(
                     playbackState.maxAttempts
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                modifier = Modifier.padding(top = 8.dp)
             )
         }
 
         else -> {
             if (isBuffering) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 10.dp)
+                ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(13.dp),
                         strokeWidth = 2.dp,
                         color = accent
                     )
@@ -650,34 +927,34 @@ private fun StatusLine(
                     )
                 }
             } else if (isPlaying) {
-                LiveDot(color = accent)
+                Box(Modifier.height(8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun LiveDot(color: Color) {
+private fun LiveDot(color: Color, active: Boolean) {
     val transition = rememberInfiniteTransition(label = "live")
     val alpha by transition.animateFloat(
-        initialValue = 0.3f,
+        initialValue = 0.35f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
         label = "live_alpha"
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(8.dp)
-                .graphicsLayer { this.alpha = alpha }
+                .size(7.dp)
+                .graphicsLayer { this.alpha = if (active) alpha else 0.4f }
                 .background(color, CircleShape)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(7.dp))
         Text(
             text = "LIVE",
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = color
+            color = color.copy(alpha = if (active) 1f else 0.5f)
         )
     }
 }
@@ -685,17 +962,22 @@ private fun LiveDot(color: Color) {
 @Composable
 fun SleepTimerBadge(remainingMinutes: Int, color: Color) {
     Surface(
-        color = color.copy(alpha = 0.12f),
+        color = color.copy(alpha = 0.14f),
         shape = CircleShape,
-        border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.3f)),
         modifier = Modifier.padding(top = 4.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(12.dp), tint = color)
+            Icon(
+                Icons.Default.Timer,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = color
+            )
             Text(
                 text = stringResource(R.string.active_timer, remainingMinutes),
                 style = MaterialTheme.typography.labelSmall,
@@ -710,68 +992,12 @@ fun SleepTimerBadge(remainingMinutes: Int, color: Color) {
 @Composable
 fun InfoItem(label: String, value: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-fun PlayButton(
-    isPlaying: Boolean,
-    isBuffering: Boolean,
-    color: Color,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (isPressed) 0.9f else 1f, label = "play_scale")
-
-    Box(contentAlignment = Alignment.Center) {
-        if (isBuffering) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(92.dp),
-                color = color,
-                strokeWidth = 4.dp
-            )
-        }
-        Surface(
-            modifier = Modifier
-                .size(80.dp)
-                .scale(scale)
-                .shadow(16.dp, CircleShape, spotColor = color)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick
-                )
-                .semantics { this.contentDescription = contentDescription },
-            shape = CircleShape,
-            color = color,
-            contentColor = Color.White
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                AnimatedContent(
-                    targetState = isPlaying,
-                    transitionSpec = {
-                        (androidx.compose.animation.scaleIn(tween(250)) +
-                            androidx.compose.animation.fadeIn())
-                            .togetherWith(
-                                androidx.compose.animation.scaleOut(tween(250)) +
-                                    androidx.compose.animation.fadeOut()
-                            )
-                    },
-                    label = "play_pause_anim"
-                ) { playing ->
-                    Icon(
-                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 

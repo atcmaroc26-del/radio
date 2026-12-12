@@ -51,7 +51,6 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
-    var showPrivacyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -123,8 +122,8 @@ fun SettingsScreen(
                 SettingsItem(
                     icon = Icons.Default.PrivacyTip,
                     title = stringResource(R.string.privacy_policy),
-                    subtitle = stringResource(R.string.privacy_short),
-                    onClick = { showPrivacyDialog = true }
+                    subtitle = stringResource(R.string.privacy_link_subtitle),
+                    onClick = { openUrl(context, BuildConfig.PRIVACY_POLICY_URL) }
                 )
             }
             item {
@@ -288,31 +287,6 @@ fun SettingsScreen(
                     TextButton(onClick = { showSleepTimerDialog = false }) {
                         Text(stringResource(R.string.cancel))
                     }
-                }
-            }
-        )
-    }
-
-    if (showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            title = { Text(stringResource(R.string.privacy_policy)) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        text = stringResource(R.string.privacy_policy_text),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text(stringResource(R.string.close))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { openUrl(context, BuildConfig.PRIVACY_POLICY_URL) }) {
-                    Text(stringResource(R.string.privacy_short))
                 }
             }
         )

@@ -96,6 +96,7 @@
     <string name="ads_personalized">السماح بالإعلانات المخصصة</string>
     <string name="about_version">%1$s · %2$s</string>
     <string name="privacy_short">اضغط لقراءة السياسة كاملة</string>
+    <string name="privacy_link_subtitle">يفتح السياسة الكاملة على موقعنا</string>
     <string name="open_link_failed">لا يوجد تطبيق لفتح هذا الرابط</string>
 
     <string name="equalizer_subtitle">اضبط الباس والنطاقات والتأثيرات</string>

@@ -4,8 +4,14 @@ import android.app.Activity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -13,51 +19,104 @@ import androidx.core.view.WindowCompat
 import com.egypt.radio.data.local.ThemeState
 import kotlin.math.roundToInt
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Emerald500,
-    secondary = DarkSurface,
-    tertiary = Emerald200,
-    background = DarkBackground,
-    surface = DarkSurface,
-    onPrimary = Color.Black,
-    onSecondary = Color.White,
-    onTertiary = Color.Black,
-    onBackground = Color.White,
-    onSurface = Color.White,
-)
+// ---------------------------------------------------------------------------
+// Dark: layered ink with an amber "on air" accent.
+// ---------------------------------------------------------------------------
+private val DarkColors = darkColorScheme(
+    primary = Amber400,
+    onPrimary = Color(0xFF2A1B00),
+    primaryContainer = Color(0xFF3D2A00),
+    onPrimaryContainer = Amber400,
 
-private val LightColorScheme = lightColorScheme(
-    primary = Emerald700,
-    secondary = LightSurface,
+    secondary = Terracotta400,
+    onSecondary = Color(0xFF2B0E06),
+    secondaryContainer = Color(0xFF40201A),
+    onSecondaryContainer = Color(0xFFFFD8CE),
+
     tertiary = Emerald500,
-    background = LightBackground,
-    surface = LightSurface,
-    onPrimary = Color.White,
-    onSecondary = Color.Black,
-    onTertiary = Color.White,
-    onBackground = Color.Black,
-    onSurface = Color.Black,
+    onTertiary = Color(0xFF00201B),
+    tertiaryContainer = Color(0xFF00382F),
+    onTertiaryContainer = Emerald200,
+
+    background = Ink950,
+    onBackground = Color(0xFFF3F0EB),
+    surface = Ink900,
+    onSurface = Color(0xFFEDEAE5),
+    surfaceVariant = Ink800,
+    onSurfaceVariant = Color(0xFFB3AEA8),
+    surfaceContainerLowest = Ink950,
+    surfaceContainerLow = Ink900,
+    surfaceContainer = Ink850,
+    surfaceContainerHigh = Ink800,
+    surfaceContainerHighest = Ink700,
+
+    outline = Ink600,
+    outlineVariant = Color(0xFF2C2A31),
+    error = Color(0xFFFF8A80),
+    onError = Color(0xFF3B0600)
 )
 
-val LocalDynamicPrimary = staticCompositionLocalOf { Emerald500 }
+// ---------------------------------------------------------------------------
+// Light: warm paper, terracotta accent.
+// ---------------------------------------------------------------------------
+private val LightColors = lightColorScheme(
+    primary = Terracotta600,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDCD3),
+    onPrimaryContainer = Color(0xFF3B0A00),
+
+    secondary = Emerald700,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFC6EFE6),
+    onSecondaryContainer = Color(0xFF00201B),
+
+    tertiary = Color(0xFF8A6300),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFECBE),
+    onTertiaryContainer = Color(0xFF2A1B00),
+
+    background = Paper50,
+    onBackground = InkOnPaper,
+    surface = Color(0xFFFFFCF8),
+    onSurface = InkOnPaper,
+    surfaceVariant = Paper200,
+    onSurfaceVariant = Color(0xFF5C554C),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Paper50,
+    surfaceContainer = Paper100,
+    surfaceContainerHigh = Color(0xFFEDE6DC),
+    surfaceContainerHighest = Color(0xFFE4DCD0),
+
+    outline = Color(0xFFB5AC9F),
+    outlineVariant = Color(0xFFDCD3C6),
+    error = Color(0xFFB3261E),
+    onError = Color.White
+)
+
+val LocalDynamicPrimary = staticCompositionLocalOf { Amber400 }
 
 /**
- * Ensures a colour used as a *background* always has readable foreground text.
- * Station artwork can be almost white or almost black, so a raw palette colour
- * used as `primary` used to produce invisible labels. We keep the hue but clamp
- * its luminance into a range that keeps WCAG AA contrast with white/black text.
+ * Keeps artwork-derived colours legible as a *background*: hue is preserved,
+ * brightness is clamped per theme and saturation capped, so white or black
+ * text always clears roughly WCAG AA.
  */
 private fun Color.ensureContrast(isDarkTheme: Boolean): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.RGBToHSV(red.toArgb255(), green.toArgb255(), blue.toArgb255(), hsv)
-    // Keep the hue from the artwork, but clamp brightness so that either white
-    // or black text on this colour keeps a readable contrast ratio.
-    hsv[2] = if (isDarkTheme) hsv[2].coerceIn(0.55f, 0.80f) else hsv[2].coerceIn(0.25f, 0.45f)
-    hsv[1] = hsv[1].coerceIn(0.15f, 0.85f)
+    hsv[2] = if (isDarkTheme) hsv[2].coerceIn(0.62f, 0.85f) else hsv[2].coerceIn(0.22f, 0.42f)
+    hsv[1] = hsv[1].coerceIn(0.18f, 0.80f)
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 private fun Float.toArgb255(): Int = (coerceIn(0f, 1f) * 255f).roundToInt()
+
+/** Comfortable deep-tone for gradients derived from the accent. */
+fun Color.deepTone(factor: Float = 0.45f): Color = Color(
+    red = red * factor,
+    green = green * factor,
+    blue = blue * factor,
+    alpha = alpha
+)
 
 @Composable
 fun RadioTheme(
@@ -71,36 +130,35 @@ fun RadioTheme(
         ThemeState.SYSTEM -> isSystemInDarkTheme()
     }
 
-    val baseColorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val base = if (darkTheme) DarkColors else LightColors
 
     val animatedPrimary by animateColorAsState(
-        targetValue = (dynamicColor ?: baseColorScheme.primary).ensureContrast(darkTheme),
-        animationSpec = tween(1000),
+        targetValue = (dynamicColor ?: base.primary).ensureContrast(darkTheme),
+        animationSpec = tween(900),
         label = "dynamic_primary"
     )
 
-    val colorScheme = baseColorScheme.copy(
+    val scheme = base.copy(
         primary = animatedPrimary,
-        onPrimary = if (animatedPrimary.luminance() > 0.5f) Color.Black else Color.White,
-        onSecondary = if (darkTheme) Color.White else Color.Black,
-        onSurface = if (darkTheme) Color.White else Color.Black,
-        onBackground = if (darkTheme) Color.White else Color.Black
+        onPrimary = if (animatedPrimary.luminance() > 0.55f) Color(0xFF221400) else Color.White,
+        onSurface = base.onSurface,
+        onBackground = base.onBackground
     )
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = !darkTheme
-            insetsController.isAppearanceLightNavigationBars = !darkTheme
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
     CompositionLocalProvider(LocalDynamicPrimary provides animatedPrimary) {
         MaterialTheme(
-            colorScheme = colorScheme,
-            typography = Typography,
+            colorScheme = scheme,
+            typography = AppTypography,
             content = content
         )
     }
@@ -108,6 +166,7 @@ fun RadioTheme(
 
 private fun Color.luminance(): Float {
     fun channel(c: Float): Float =
-        if (c <= 0.03928f) c / 12.92f else Math.pow(((c + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+        if (c <= 0.03928f) c / 12.92f
+        else Math.pow(((c + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
     return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
 }
