@@ -102,14 +102,10 @@ fun HomeScreen(
         topBar = {
             Column(
                 modifier = Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
-                                Color.Transparent
-                            )
-                        )
-                    )
+                    // Opaque, not a gradient: the top bar shares the scroll
+                    // container, so a translucent header let the first row of
+                    // content scroll *behind* it and look like a layout bug.
+                    .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
@@ -165,6 +161,16 @@ fun HomeScreen(
                         onCategorySelected = { selectedCategory = it }
                     )
                 }
+
+                // Hairline: gives the sticky header a crisp bottom edge instead
+                // of an invisible boundary.
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                )
             }
         }
     ) { paddingValues ->
@@ -197,7 +203,13 @@ fun HomeScreen(
                     SectionTitle(stringResource(R.string.recently_played))
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Single-line horizontal rail: fixed height stops the row
+                    // from measuring its tallest child and overlapping the
+                    // section below.
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.height(112.dp)
+                    ) {
                         items(recentlyPlayed.take(10), key = { "recent_${it.id}" }) { station ->
                             RecentStationChip(
                                 station = station,
@@ -308,7 +320,7 @@ fun ResumeCard(station: RadioStation, onPlay: () -> Unit, onDismiss: () -> Unit)
                     Brush.horizontalGradient(
                         listOf(
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                            Color.Transparent
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0f)
                         )
                     )
                 )

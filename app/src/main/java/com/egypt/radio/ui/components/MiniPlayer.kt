@@ -91,8 +91,11 @@ fun MiniPlayer(
                 Modifier
                     .matchParentSize()
                     .background(
+                        // Fade to *transparent accent*, not to Color.Transparent:
+                        // interpolating toward transparent black leaves a grey
+                        // haze across the bottom half of the card.
                         Brush.verticalGradient(
-                            listOf(accent.copy(alpha = 0.16f), Color.Transparent)
+                            listOf(accent.copy(alpha = 0.16f), accent.copy(alpha = 0f))
                         )
                     )
             )
@@ -137,7 +140,7 @@ fun MiniPlayer(
                         station = station,
                         modifier = Modifier.size(52.dp),
                         cornerRadius = 15.dp,
-                        iconSize = 22.dp
+                        iconSize = 20.dp
                     )
                 }
 

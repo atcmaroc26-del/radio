@@ -30,10 +30,13 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminanceSign() < 0.5f
-    val fillTop = tint.copy(alpha = if (isDark) 0.62f else 0.85f)
-    val fillBottom = tint.copy(alpha = if (isDark) 0.38f else 0.65f)
+    // Near-opaque rather than translucent: this surface floats over scrolling
+    // content, and at 40-60% alpha the row underneath showed straight through
+    // the mini player. Only a hint of transparency is kept for the "glass" read.
+    val fillTop = tint.copy(alpha = if (isDark) 0.96f else 0.97f)
+    val fillBottom = tint.copy(alpha = if (isDark) 0.92f else 0.94f)
     val borderColor = if (isDark) {
-        highlight.copy(alpha = 0.14f)
+        highlight.copy(alpha = 0.16f)
     } else {
         Color.White.copy(alpha = 0.85f)
     }

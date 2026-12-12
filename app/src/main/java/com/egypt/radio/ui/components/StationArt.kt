@@ -194,7 +194,9 @@ fun GeneratedArtwork(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(iconSize),
-                tint = Color.White.copy(alpha = 0.92f)
+                // Glyph is a quiet mark, not the whole tile: 0.82 keeps the
+                // colour as the identifying feature.
+                tint = Color.White.copy(alpha = 0.82f)
             )
         }
     }
@@ -217,8 +219,11 @@ fun coverColorsFor(seed: String): List<Color> {
         AndroidColor.HSVToColor(floatArrayOf(((h % 360f) + 360f) % 360f, s, v))
     )
     return listOf(
-        stop(hue, 0.66f, 0.82f),
-        stop(hue + spread, 0.72f, 0.58f)
+        // Saturation kept moderate and value high: the dark theme is the default,
+        // and fully saturated tiles glare against it. These read as tinted paper
+        // rather than neon.
+        stop(hue, 0.52f, 0.86f),
+        stop(hue + spread, 0.58f, 0.66f)
     )
 }
 
