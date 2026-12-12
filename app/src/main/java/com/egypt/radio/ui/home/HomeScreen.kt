@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -53,7 +52,6 @@ import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
-import com.egypt.radio.ui.theme.EyebrowStyle
 import com.egypt.radio.ui.components.ShimmerItem
 import java.util.Calendar
 
@@ -108,9 +106,16 @@ fun HomeScreen(
         topBar = {
             Column(
                 modifier = Modifier
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                                Color.Transparent
+                            )
+                        )
+                    )
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -120,7 +125,9 @@ fun HomeScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = greeting.uppercase(),
-                            style = EyebrowStyle,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
                         // Kept at 24sp so "Egyptian Radio" fits on one line next
@@ -241,13 +248,23 @@ private fun greetingForHour(hour: Int, isRtl: Boolean): String = when {
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
-    )
+    Row(
+        modifier = Modifier.padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 4.dp, height = 18.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
 }
 
 @Composable
@@ -258,7 +275,8 @@ private fun HeaderIconButton(
 ) {
     GlassSurface(
         modifier = Modifier.size(44.dp),
-        shape = CircleShape
+        shape = CircleShape,
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Box(
             Modifier
@@ -284,15 +302,16 @@ fun ResumeCard(station: RadioStation, onPlay: () -> Unit, onDismiss: () -> Unit)
     val name = if (isRtl && station.arabicName.isNotEmpty()) station.arabicName else station.name
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp)
+        shape = RoundedCornerShape(22.dp),
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Box(
             Modifier
                 .matchParentSize()
                 .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    Brush.horizontalGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                             Color.Transparent
                         )
                     )
@@ -405,13 +424,14 @@ fun SearchBar(query: String, onQueryChange: (String) -> Unit, onClear: () -> Uni
     val clearSearchLabel = stringResource(R.string.cd_clear_search)
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp)
+        shape = RoundedCornerShape(18.dp),
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -499,20 +519,16 @@ private fun PillChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(100))
+            .clip(RoundedCornerShape(50))
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-            }
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
         )
     }
 }
@@ -546,12 +562,15 @@ fun StationCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .shadow(10.dp, RoundedCornerShape(24.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                 .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(24.dp)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.surface
+                        )
+                    )
                 )
         ) {
             SubcomposeAsyncImage(
@@ -581,19 +600,15 @@ fun StationCard(
                 onClick = onFavoriteToggle,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
+                    .padding(6.dp)
                     .size(32.dp)
-                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .background(Color.Black.copy(alpha = 0.25f), CircleShape)
                     .semantics { contentDescription = favoriteContentDescription }
             ) {
                 Icon(
                     imageVector = if (station.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = null,
-                    tint = if (station.isFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                    },
+                    tint = if (station.isFavorite) MaterialTheme.colorScheme.primary else Color.White,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -616,7 +631,7 @@ fun StationCard(
                 text = displayCategory,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

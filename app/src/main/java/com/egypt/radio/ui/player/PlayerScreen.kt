@@ -4,11 +4,17 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -27,36 +33,28 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -80,28 +78,23 @@ import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.EmptyState
-import com.egypt.radio.ui.components.SignalDots
-import com.egypt.radio.ui.components.TuneRuler
-import com.egypt.radio.ui.components.pseudoFrequencyFor
+import com.egypt.radio.ui.components.GlassSurface
+import com.egypt.radio.ui.components.Waveform
+import com.egypt.radio.ui.player.rememberArtworkColor
 import com.egypt.radio.ui.home.HomeViewModel
-import com.egypt.radio.ui.theme.EyebrowStyle
-import com.egypt.radio.ui.theme.NeedleRed
-import com.egypt.radio.ui.theme.Radii
-import com.egypt.radio.ui.theme.readoutStyle
+import com.egypt.radio.ui.theme.deepTone
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Now-playing screen, built as a physical radio.
+ * Now-playing screen.
  *
- * One white card holds the "display" (scale, giant tabular readout, station
- * name) and a blue control panel holds the tuning ruler and the transport
- * keys. Everything is a rounded rectangle drawn in flat fills; the only
- * saturated colour is the panel blue, plus the red needle.
- *
- * Behaviour (queue, retry, sleep timer, share, report, drag-to-dismiss) is
- * unchanged from the previous iteration.
+ * Visual language: full-bleed artwork-tinted gradient, an artwork card that
+ * rises on play, glass transport controls docked at the bottom, and a live
+ * waveform instead of a decorative spinner. Behaviour (queue, retry,
+ * sleep timer, share, report) is unchanged.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
     viewModel: HomeViewModel,
@@ -128,11 +121,16 @@ fun PlayerScreen(
     var showPlaylistSelection by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
 
-    // The skin keeps one saturated colour. Artwork tinting made the page muddy,
-    // so the accent is fixed; the needle carries station identity instead.
-    val accent = MaterialTheme.colorScheme.primary
-    val panel = MaterialTheme.colorScheme.primary
-    val onPanel = MaterialTheme.colorScheme.onPrimary
+    val artworkColor = rememberArtworkColor(station?.logoUrl)
+    val accent by animateColorAsState(
+        targetValue = if (artworkColor != Color.Transparent) {
+            artworkColor
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = tween(700),
+        label = "accent"
+    )
 
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
@@ -141,13 +139,6 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
 
     val current = station
-
-    // Dial positions: the current station plus its neighbours, so dragging the
-    // ruler can hop between them.
-    val dialStations = remember(allStations) { allStations.map { pseudoFrequencyFor(it.id) } }
-    val currentFrequency = remember(current?.id) {
-        current?.let { pseudoFrequencyFor(it.id) } ?: 88.5f
-    }
 
     Box(
         modifier = Modifier
@@ -180,11 +171,52 @@ fun PlayerScreen(
                 )
             }
     ) {
-        // Desk background - opaque, so nothing behind the overlay can bleed in.
+        // ------------------------------------------------ background
+        val background = MaterialTheme.colorScheme.background
+        // The player is an overlay, so the first layer must be fully opaque:
+        // any alpha here lets the screen behind (Settings/Home) show through.
+        // Tinting is done on top of a solid base instead of in these stops.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(background)
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to accent.copy(alpha = 0.50f),
+                        0.30f to accent.copy(alpha = 0.16f),
+                        0.55f to Color.Transparent,
+                        1f to Color.Transparent
+                    )
+                )
+        )
+        // Radial warm bloom behind the artwork.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(520.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
+                        center = Offset(500f, 380f),
+                        radius = 900f
+                    )
+                )
+        )
+        // Vignette so the glass panels read against bright artwork.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
+                        startY = 0f,
+                        endY = 900f
+                    )
+                )
         )
 
         if (current == null) {
@@ -201,32 +233,36 @@ fun PlayerScreen(
         val displayCategory =
             if (isRtl && current.arabicCategory.isNotEmpty()) current.arabicCategory else current.category
 
+        // ------------------------------------------------ foreground
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ---------------------------------------------------- top bar
+            // Top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                KeyButton(
-                    icon = Icons.Rounded.KeyboardArrowDown,
-                    description = stringResource(R.string.cd_back),
-                    onClick = onBackClick
-                )
+                GlassIconButton(onClick = onBackClick) {
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = stringResource(R.string.now_playing).uppercase(),
-                        style = EyebrowStyle,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                        text = stringResource(R.string.now_playing),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                        letterSpacing = if (isRtl) 0.sp else 2.sp
                     )
                     sleepTimerRemaining?.let {
                         SleepTimerBadge(remainingMinutes = it, color = accent)
@@ -234,16 +270,18 @@ fun PlayerScreen(
                 }
 
                 Box {
-                    KeyButton(
-                        icon = Icons.Rounded.MoreHoriz,
-                        description = stringResource(R.string.cd_more),
-                        onClick = { showMenu = true }
-                    )
+                    GlassIconButton(onClick = { showMenu = true }) {
+                        Icon(
+                            Icons.Rounded.MoreHoriz,
+                            contentDescription = stringResource(R.string.cd_more),
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
-                        shape = RoundedCornerShape(Radii.inner.dp),
-                        containerColor = MaterialTheme.colorScheme.surface
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.add_to_playlist)) },
@@ -259,6 +297,16 @@ fun PlayerScreen(
                             text = { Text(stringResource(R.string.station_info)) },
                             onClick = { showMenu = false; showStationInfo = true },
                             leadingIcon = { Icon(Icons.Default.Info, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.sleep_timer)) },
+                            onClick = { showMenu = false; showSleepTimerMenu = true },
+                            leadingIcon = { Icon(Icons.Default.Timer, null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.report_issue)) },
+                            onClick = { showMenu = false; showReportDialog = true },
+                            leadingIcon = { Icon(Icons.Default.Refresh, null) }
                         )
                         if (current.isUserAdded) {
                             DropdownMenuItem(
@@ -276,132 +324,46 @@ fun PlayerScreen(
                 }
             }
 
-            // ---------------------------------------------------- the radio
-            // Card + blue panel are one unit: the white display sits on top of
-            // the blue body, exactly like the reference widget.
+            Spacer(Modifier.weight(0.55f))
+
+            // Artwork card
+            ArtworkCard(
+                logoUrl = current.logoUrl,
+                accent = accent,
+                isPlaying = isPlaying,
+                accentAlpha = accent.copy(alpha = 1f),
+                modifier = Modifier.fillMaxWidth(0.74f)
+            )
+
+            Spacer(Modifier.weight(0.5f))
+
+            // Title block
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .shadow(
-                        elevation = 18.dp,
-                        shape = RoundedCornerShape(Radii.card.dp),
-                        ambientColor = Color.Black.copy(alpha = 0.10f),
-                        spotColor = Color.Black.copy(alpha = 0.16f)
-                    )
-                    .clip(RoundedCornerShape(Radii.card.dp))
-                    .background(panel)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ---------------- white display
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(
-                        bottomStart = Radii.card.dp,
-                        bottomEnd = Radii.card.dp,
-                        topStart = Radii.card.dp,
-                        topEnd = Radii.card.dp
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 18.dp, bottom = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = displayCategory.ifBlank { stringResource(R.string.app_name) }
-                                .uppercase(),
-                            style = EyebrowStyle,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-
-                        Spacer(Modifier.height(2.dp))
-
-                        // Giant readout with the leading digit dimmed, like a
-                        // real tuner that pads to three digits.
-                        FrequencyReadout(
-                            frequency = currentFrequency,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            mutedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
-                        )
-
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 24.dp)
-                        )
-
-                        Spacer(Modifier.height(10.dp))
-                        SignalDots(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 24.dp),
-                            active = isPlaying
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                }
-
-                // ---------------- blue control panel
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(panel)
-                        .padding(top = 6.dp, bottom = 14.dp)
-                ) {
-                    TuneRuler(
-                        stationFrequency = currentFrequency,
-                        stations = dialStations,
-                        accent = onPanel,
-                        tickColor = onPanel.copy(alpha = 0.55f),
-                        labelColor = onPanel.copy(alpha = 0.75f),
-                        needleColor = NeedleRed,
-                        height = 66.dp,
-                        onTune = { target ->
-                            // Find the station nearest the requested frequency and
-                            // jump to it, so the dial is a navigation control.
-                            val nearest = allStations.minByOrNull { s ->
-                                kotlin.math.abs(pseudoFrequencyFor(s.id) - target)
-                            }
-                            if (nearest != null && nearest.id != current.id) {
-                                viewModel.onStationClick(nearest)
-                            }
-                        }
-                    )
-
-                    Spacer(Modifier.height(4.dp))
-
-                    TransportKeys(
-                        isPlaying = isPlaying,
-                        isBuffering = isBuffering,
-                        panel = panel,
-                        onPanel = onPanel,
-                        onPrevious = { viewModel.previous() },
-                        onPlayPause = { viewModel.togglePlayPause() },
-                        onNext = { viewModel.next() }
-                    )
-
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+                if (displayCategory.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
-
-                    SecondaryKeys(
-                        isFavorite = current.isFavorite,
-                        onPanel = onPanel,
-                        onFavorite = { viewModel.toggleFavorite(current) },
-                        onShare = { shareStation(context, current) },
-                        onInfo = { showStationInfo = true },
-                        onSleep = { showSleepTimerMenu = true }
-                    )
+                    StatusPill(text = displayCategory.uppercase(), accent = accent)
                 }
             }
 
-            Spacer(Modifier.weight(0.25f))
+            Spacer(Modifier.height(18.dp))
+
+            Waveform(
+                isPlaying = isPlaying && playbackState !is PlaybackState.Error,
+                color = accent,
+                height = 56.dp
+            )
 
             StatusLine(
                 playbackState = playbackState,
@@ -410,6 +372,77 @@ fun PlayerScreen(
                 accent = accent,
                 onRetry = { viewModel.retry() }
             )
+
+            Spacer(Modifier.weight(0.4f))
+
+            // Transport dock
+            GlassSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                shape = RoundedCornerShape(34.dp),
+                tint = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Column(Modifier.padding(vertical = 16.dp, horizontal = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GhostAction(
+                            icon = if (current.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            description = stringResource(
+                                if (current.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
+                            ),
+                            tint = if (current.isFavorite) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            },
+                            onClick = { viewModel.toggleFavorite(current) }
+                        )
+
+                        SkipButton(
+                            icon = Icons.Rounded.SkipPrevious,
+                            description = stringResource(R.string.cd_previous),
+                            onClick = { viewModel.previous() }
+                        )
+
+                        BigPlayButton(
+                            isPlaying = isPlaying,
+                            isBuffering = isBuffering,
+                            accent = accent,
+                            description = stringResource(
+                                if (isPlaying) R.string.cd_pause else R.string.cd_play
+                            ),
+                            onClick = { viewModel.togglePlayPause() }
+                        )
+
+                        SkipButton(
+                            icon = Icons.Rounded.SkipNext,
+                            description = stringResource(R.string.cd_next),
+                            onClick = { viewModel.next() }
+                        )
+
+                        GhostAction(
+                            icon = Icons.Default.Share,
+                            description = stringResource(R.string.share),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                            onClick = { shareStation(context, current) }
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiveDot(color = accent, active = isPlaying)
+                    }
+                }
+            }
         }
     }
 
@@ -450,7 +483,7 @@ fun PlayerScreen(
                     Text(
                         text = station?.streamUrl.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                     )
                 }
             },
@@ -494,7 +527,7 @@ fun PlayerScreen(
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Row(
                                 modifier = Modifier.padding(16.dp),
@@ -508,7 +541,7 @@ fun PlayerScreen(
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
                                 )
                             }
                         }
@@ -583,194 +616,171 @@ fun PlayerScreen(
 // Pieces
 // ---------------------------------------------------------------------------
 
-/**
- * Three-digit tuner readout: "088.5". The leading zero is dimmed so the number
- * reads as a mechanical counter rather than a sentence.
- */
 @Composable
-private fun FrequencyReadout(
-    frequency: Float,
-    color: Color,
-    mutedColor: Color
-) {
-    val text = formatReadout(frequency)
-    val size = 58.sp
-    val style = readoutStyle(size)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text = text.take(1), style = style, color = mutedColor)
-        Text(text = text.drop(1), style = style, color = color)
-    }
-}
-
-private fun formatReadout(frequency: Float): String {
-    val oneDecimal = (frequency * 10).roundToInt() / 10f
-    val whole = oneDecimal.toInt()
-    val tenth = ((oneDecimal - whole) * 10).roundToInt()
-    return "%03d.%d".format(whole, tenth)
-}
-
-/** Large square-ish key on the blue panel: previous / play / next. */
-@Composable
-private fun TransportKeys(
+private fun ArtworkCard(
+    logoUrl: String,
+    accent: Color,
     isPlaying: Boolean,
-    isBuffering: Boolean,
-    panel: Color,
-    onPanel: Color,
-    onPrevious: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit
+    accentAlpha: Color,
+    modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        PanelKey(
-            modifier = Modifier.weight(1f),
-            onClick = onPrevious,
-            description = stringResource(R.string.cd_previous)
+    // No hard-coded dp here: the card is a square sized from the width the
+    // caller gives it, so narrow and short screens both fit.
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val side = maxWidth.coerceAtLeast(120.dp)
+        val corner = side * 0.14f
+        val glowAlpha = if (isPlaying) 0.55f else 0.30f
+
+        Box(
+            modifier = Modifier
+                .size(side * 1.16f)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            accentAlpha.copy(alpha = 0.32f * glowAlpha),
+                            accentAlpha.copy(alpha = 0.10f * glowAlpha),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
+        val spin by rememberInfiniteTransition(label = "ring").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ring_spin"
+        )
+
+        Canvas(
+            modifier = Modifier
+                .size(side * 1.10f)
+                .rotate(if (isPlaying) spin else 0f)
         ) {
-            Icon(
-                Icons.Rounded.SkipPrevious,
-                contentDescription = null,
-                tint = onPanel,
-                modifier = Modifier.size(30.dp)
+            val stroke = 2.5.dp.toPx()
+            drawCircle(
+                brush = Brush.sweepGradient(
+                    listOf(
+                        accent.copy(alpha = 0f),
+                        accent.copy(alpha = 0.55f),
+                        accent.copy(alpha = 0f),
+                        accent.copy(alpha = 0.35f),
+                        accent.copy(alpha = 0f)
+                    )
+                ),
+                radius = size.minDimension / 2f - stroke,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
             )
         }
 
-        PanelKey(
-            modifier = Modifier.weight(1.55f),
-            onClick = onPlayPause,
-            description = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
-            emphasised = true,
-            panel = panel
+        Surface(
+            modifier = Modifier
+                .size(side)
+                .shadow(
+                    elevation = if (isPlaying) 30.dp else 16.dp,
+                    shape = RoundedCornerShape(corner),
+                    spotColor = accent.copy(alpha = 0.75f)
+                ),
+            shape = RoundedCornerShape(corner),
+            color = Color(0xFFFCFBF9)
         ) {
-            if (isBuffering) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.size(26.dp),
-                    strokeWidth = 2.5.dp,
-                    color = onPanel
-                )
-            } else {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = onPanel,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-        }
-
-        PanelKey(
-            modifier = Modifier.weight(1f),
-            onClick = onNext,
-            description = stringResource(R.string.cd_next)
-        ) {
-            Icon(
-                Icons.Rounded.SkipNext,
-                contentDescription = null,
-                tint = onPanel,
-                modifier = Modifier.size(30.dp)
+            SubcomposeAsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(logoUrl.ifBlank { null })
+                    .crossfade(true)
+                    .build(),
+                contentDescription = stringResource(R.string.cd_station_logo),
+                modifier = Modifier.fillMaxSize().padding(side * 0.10f),
+                contentScale = ContentScale.Fit,
+                loading = { LogoPlaceholder(accent = accent, side = side) },
+                // Many Radio Browser entries ship a broken or hotlink-protected
+                // favicon; fall back to a branded tile, never a blank white box.
+                error = { LogoPlaceholder(accent = accent, side = side) }
             )
         }
     }
 }
-
-/**
- * A key on the blue panel. Slightly lighter than the panel, with a subtle
- * press-in scale - the reference's keys read as physical buttons.
- */
 @Composable
-private fun PanelKey(
-    modifier: Modifier = Modifier,
+private fun StatusPill(text: String, accent: Color) {
+    Surface(
+        color = accent.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun GlassIconButton(
     onClick: () -> Unit,
-    description: String,
-    emphasised: Boolean = false,
-    panel: Color = Color.Transparent,
     content: @Composable () -> Unit
+) {
+    GlassSurface(
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SkipButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-        label = "key_scale"
-    )
+    val scale by animateFloatAsState(if (pressed) 0.85f else 1f, label = "skip_scale")
 
     Box(
-        modifier = modifier
-            .height(if (emphasised) 78.dp else 68.dp)
+        modifier = Modifier
+            .size(52.dp)
             .scale(scale)
-            .clip(RoundedCornerShape(Radii.key.dp))
-            .background(
-                if (emphasised) {
-                    // Slightly deeper than the panel so the main key reads as the
-                    // centre of the cluster.
-                    panel.copy(red = (panel.red * 0.86f), green = (panel.green * 0.86f), blue = (panel.blue * 0.96f))
-                } else {
-                    Color.White.copy(alpha = 0.16f)
-                }
-            )
+            .clip(CircleShape)
+            .semantics { contentDescription = description }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick
-            )
-            .semantics { contentDescription = description },
+            ),
         contentAlignment = Alignment.Center
     ) {
-        content()
-    }
-}
-
-/** Row of small secondary actions below the transport. */
-@Composable
-private fun SecondaryKeys(
-    isFavorite: Boolean,
-    onPanel: Color,
-    onFavorite: () -> Unit,
-    onShare: () -> Unit,
-    onInfo: () -> Unit,
-    onSleep: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SmallKey(
-            icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-            description = stringResource(
-                if (isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
-            ),
-            tint = onPanel.copy(alpha = if (isFavorite) 1f else 0.75f),
-            onClick = onFavorite
-        )
-        SmallKey(
-            icon = Icons.Default.Share,
-            description = stringResource(R.string.share),
-            tint = onPanel.copy(alpha = 0.75f),
-            onClick = onShare
-        )
-        SmallKey(
-            icon = Icons.Default.Info,
-            description = stringResource(R.string.station_info),
-            tint = onPanel.copy(alpha = 0.75f),
-            onClick = onInfo
-        )
-        SmallKey(
-            icon = Icons.Default.Timer,
-            description = stringResource(R.string.sleep_timer),
-            tint = onPanel.copy(alpha = 0.75f),
-            onClick = onSleep
+        Icon(
+            icon,
+            contentDescription = description,
+            modifier = Modifier.size(34.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
         )
     }
 }
 
 @Composable
-private fun SmallKey(
-    icon: ImageVector,
+private fun GhostAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     tint: Color,
     onClick: () -> Unit
@@ -778,56 +788,114 @@ private fun SmallKey(
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CircleShape)
+            .semantics { contentDescription = description }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
-            )
-            .semantics { contentDescription = description },
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(21.dp)
-        )
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 
-/** Circular white key used in the top bar. */
 @Composable
-private fun KeyButton(
-    icon: ImageVector,
+private fun BigPlayButton(
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    accent: Color,
     description: String,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp,
-        modifier = Modifier.size(44.dp)
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick
-                )
-                .semantics { contentDescription = description },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.9f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "play_scale"
+    )
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val glow by pulse.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
+        label = "glow"
+    )
+
+    Box(contentAlignment = Alignment.Center) {
+        if (isPlaying) {
+            Box(
+                Modifier
+                    .size(92.dp)
+                    .graphicsLayer { scaleX = glow; scaleY = glow; alpha = 0.35f }
+                    .background(accent, CircleShape)
             )
         }
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .scale(scale)
+                .shadow(18.dp, CircleShape, spotColor = accent)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(accent, accent.deepTone(0.72f))
+                    )
+                )
+                .semantics { contentDescription = description }
+                .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(30.dp),
+                    color = Color.White,
+                    strokeWidth = 3.dp
+                )
+            } else {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shown while the favicon loads and whenever it fails. Stations whose logo URL
+ * is dead used to render a blank white card in the middle of the player, which
+ * read as a rendering bug; this keeps the artwork slot intentional.
+ */
+@Composable
+private fun LogoPlaceholder(accent: Color, side: androidx.compose.ui.unit.Dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        accent.copy(alpha = 0.22f),
+                        accent.copy(alpha = 0.06f)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Radio,
+            contentDescription = null,
+            modifier = Modifier.size(side * 0.28f),
+            tint = accent.copy(alpha = 0.65f)
+        )
     }
 }
 
@@ -855,21 +923,12 @@ private fun StatusLine(
                 Text(
                     text = stringResource(R.string.stream_error_body),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(10.dp))
-                Surface(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(Radii.key.dp),
-                    color = accent
-                ) {
-                    Text(
-                        text = stringResource(R.string.retry),
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                FilledTonalButton(onClick = onRetry, shape = RoundedCornerShape(50)) {
+                    Text(stringResource(R.string.retry))
                 }
             }
         }
@@ -893,7 +952,7 @@ private fun StatusLine(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 10.dp)
                 ) {
-                    androidx.compose.material3.CircularProgressIndicator(
+                    CircularProgressIndicator(
                         modifier = Modifier.size(13.dp),
                         strokeWidth = 2.dp,
                         color = accent
@@ -902,31 +961,48 @@ private fun StatusLine(
                     Text(
                         text = stringResource(R.string.buffering),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
                     )
                 }
-            } else {
-                Text(
-                    text = if (isPlaying) {
-                        stringResource(R.string.playing_live)
-                    } else {
-                        stringResource(R.string.paused)
-                    }.uppercase(),
-                    style = EyebrowStyle,
-                    color = if (isPlaying) accent else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+            } else if (isPlaying) {
+                Box(Modifier.height(8.dp))
             }
         }
     }
 }
 
 @Composable
+private fun LiveDot(color: Color, active: Boolean) {
+    val transition = rememberInfiniteTransition(label = "live")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "live_alpha"
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .graphicsLayer { this.alpha = if (active) alpha else 0.4f }
+                .background(color, CircleShape)
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = "LIVE",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = color.copy(alpha = if (active) 1f else 0.5f)
+        )
+    }
+}
+
+@Composable
 fun SleepTimerBadge(remainingMinutes: Int, color: Color) {
     Surface(
-        color = color.copy(alpha = 0.10f),
+        color = color.copy(alpha = 0.14f),
         shape = CircleShape,
-        border = BorderStroke(1.dp, color.copy(alpha = 0.22f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.3f)),
         modifier = Modifier.padding(top = 4.dp)
     ) {
         Row(
@@ -957,7 +1033,7 @@ fun InfoItem(label: String, value: String) {
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
         )
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }

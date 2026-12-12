@@ -8,13 +8,15 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 
 /**
- * Type scale for the "switchboard" skin.
+ * Tighter, more editorial type scale.
  *
- * Station names and screen titles are heavy and tightly tracked; meta rows are
- * small caps. The frequency readout itself lives in RadioSkin.kt because it
- * needs a monospaced face. Everything uses platform fonts so the APK stays
- * small and Arabic shaping is left to the system.
+ * Display styles are used for station names (big, black, tight tracking);
+ * label styles are used for the uppercase "meta" rows (LIVE, 104.2 FM).
+ * Everything uses the platform font so the APK stays small and Arabic
+ * shaping is handled by the system.
  */
+private val Sans = FontFamily.SansSerif
+
 private val tight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.None
@@ -22,8 +24,8 @@ private val tight = LineHeightStyle(
 
 val AppTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = Mono,
-        fontWeight = FontWeight.Bold,
+        fontFamily = Sans,
+        fontWeight = FontWeight.Black,
         fontSize = 44.sp,
         lineHeight = 46.sp,
         letterSpacing = (-1.4).sp,
@@ -31,18 +33,18 @@ val AppTypography = Typography(
     ),
     displayMedium = TextStyle(
         fontFamily = Sans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
+        fontWeight = FontWeight.Black,
+        fontSize = 34.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.9).sp,
         lineHeightStyle = tight
     ),
     headlineMedium = TextStyle(
         fontFamily = Sans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.5).sp
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 26.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.6).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = Sans,

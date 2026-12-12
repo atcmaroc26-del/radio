@@ -134,4 +134,6 @@
     <string name="playlist">قائمة تشغيل</string>
     <string name="online_directory">دليل الإذاعات</string>
     <string name="paused">متوقف مؤقتًا</string>
+    <string name="widget_description">راديو: تحكّم بإذاعتك من الشاشة الرئيسية</string>
+    <string name="widget_idle">اضغط لاختيار إذاعة</string>
 </resources>

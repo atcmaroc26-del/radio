@@ -39,7 +39,6 @@ import com.egypt.radio.ads.GoogleConsentManager
 import com.egypt.radio.data.local.ThemeState
 import com.egypt.radio.ui.components.GlassSurface
 import com.egypt.radio.ui.components.ScreenHeader
-import com.egypt.radio.ui.theme.EyebrowStyle
 import com.egypt.radio.ui.home.HomeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -320,10 +319,11 @@ fun SettingsScreen(
 @Composable
 private fun SectionHeader(text: String) {
     Text(
-        text = text.uppercase(),
-        style = EyebrowStyle,
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 24.dp, bottom = 6.dp, start = 4.dp)
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)
     )
 }
 
@@ -336,7 +336,8 @@ fun SettingsItem(
 ) {
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(18.dp),
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Row(
             modifier = Modifier
@@ -347,9 +348,9 @@ fun SettingsItem(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

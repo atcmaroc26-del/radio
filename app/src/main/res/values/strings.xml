@@ -142,4 +142,6 @@
     <string name="playlist">Playlist</string>
     <string name="online_directory">Radio Browser</string>
     <string name="paused">Paused</string>
+    <string name="widget_description">Radio: control your station from the home screen</string>
+    <string name="widget_idle">Tap to choose a station</string>
 </resources>

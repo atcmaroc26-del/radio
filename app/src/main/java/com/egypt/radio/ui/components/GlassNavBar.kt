@@ -2,7 +2,10 @@ package com.egypt.radio.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,8 +18,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +37,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.egypt.radio.ui.theme.Radii
 
 data class GlassNavItem(
     val route: String,
@@ -41,10 +45,13 @@ data class GlassNavItem(
 )
 
 /**
- * Bottom navigation as a floating white pill bar.
+ * Bottom navigation.
  *
- * The active tab sits in a blue-filled capsule with white glyph - the same
- * "selected key" language as the player's transport. Inactive tabs are grey.
+ * Deliberately conventional rather than floating: a full-width bar that meets
+ * the system gesture inset, with a hairline top divider, so it reads as
+ * chrome and not as a card. The selected tab gets a small accent capsule
+ * behind the icon plus a bolder label - motion is short and damped so it
+ * feels snappy rather than bouncy.
  */
 @Composable
 fun GlassNavBar(
@@ -53,79 +60,108 @@ fun GlassNavBar(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The bar lives in the Scaffold's bottomBar slot, so it owns the inset.
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val extraInset = (navInset - 24.dp).coerceAtLeast(0.dp)
     val accent = MaterialTheme.colorScheme.primary
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = extraInset + 10.dp)
+            .background(MaterialTheme.colorScheme.surface)
     ) {
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(Radii.card.dp)
+        // Hairline divider instead of a shadow: crisper on both themes.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(66.dp)
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEach { item ->
-                    val selected = item.route == selectedRoute
-                    val capsule by animateColorAsState(
-                        targetValue = if (selected) accent else Color.Transparent,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "nav_capsule"
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(Radii.key.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSelect(item.route) }
-                            .padding(vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(capsule)
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(21.dp),
-                                tint = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                }
-                            )
-                        }
-                        Text(
-                            text = item.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) {
-                                accent
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+            items.forEach { item ->
+                NavTab(
+                    item = item,
+                    selected = item.route == selectedRoute,
+                    accent = accent,
+                    onClick = { onSelect(item.route) }
+                )
             }
         }
+        Box(Modifier.height(navInset))
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.NavTab(
+    item: GlassNavItem,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    // Colour and the capsule fade together; size changes are sub-pixel and
+    // therefore skipped to avoid layout jitter between tabs.
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            accent
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+        },
+        animationSpec = tween(180),
+        label = "nav_color"
+    )
+    val capsuleAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(180),
+        label = "nav_capsule"
+    )
+    val iconLift by animateDpAsState(
+        targetValue = if (selected) (-1).dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium),
+        label = "nav_lift"
+    )
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            // Capsule behind the icon, in the accent at low alpha.
+            Box(
+                modifier = Modifier
+                    .size(width = 44.dp, height = 26.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.12f * capsuleAlpha))
+            )
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                modifier = Modifier
+                    .offset(y = iconLift)
+                    .size(22.dp),
+                tint = contentColor
+            )
+        }
+        Text(
+            text = item.label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

@@ -111,7 +111,8 @@ fun PlaylistItem(
 
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
     ) { Row(
         modifier = Modifier
             .fillMaxWidth()

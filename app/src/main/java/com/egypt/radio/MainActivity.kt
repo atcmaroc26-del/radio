@@ -78,6 +78,7 @@ import com.egypt.radio.ui.player.EqualizerScreen
 import com.egypt.radio.ui.player.PlayerScreen
 import com.egypt.radio.ui.settings.SettingsScreen
 import com.egypt.radio.ui.theme.RadioTheme
+import com.egypt.radio.widget.WidgetSync
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -105,6 +106,12 @@ class MainActivity : ComponentActivity() {
             val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
 
             val context = LocalContext.current
+
+            // Keep the home-screen widget in step with playback. Cheap: it only
+            // writes a small snapshot and repaints when something changed.
+            LaunchedEffect(currentStation, isPlaying, isBuffering) {
+                WidgetSync.publish(context, currentStation, isPlaying, isBuffering)
+            }
             var isPlayerVisible by rememberSaveable { mutableStateOf(false) }
             var showRateDialog by rememberSaveable { mutableStateOf(false) }
             var showAddStation by rememberSaveable { mutableStateOf(false) }

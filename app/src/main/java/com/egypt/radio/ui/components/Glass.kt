@@ -1,6 +1,7 @@
 package com.egypt.radio.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -9,49 +10,41 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * The app's card surface: a paper-white rounded rectangle with a soft, wide
- * shadow so it appears to float above the light grey desk.
- *
- * The name is historical (this used to be a frosted-glass effect). Every list
- * row, settings item and dock in the app goes through here, so changing this
- * one composable restyles the whole app consistently.
+ * Frosted-glass surface: a translucent fill plus a 1px inner highlight border.
+ * Real backdrop blur needs API 31+ and an extra render pass, so this fakes the
+ * look with layered translucency — cheap, works on every device we support,
+ * and reads as "glass" over the artwork-derived gradients.
  */
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     tint: Color = MaterialTheme.colorScheme.surface,
     highlight: Color = Color.White,
-    border: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminanceSign() < 0.5f
+    val fillTop = tint.copy(alpha = if (isDark) 0.62f else 0.85f)
+    val fillBottom = tint.copy(alpha = if (isDark) 0.38f else 0.65f)
+    val borderColor = if (isDark) {
+        highlight.copy(alpha = 0.14f)
+    } else {
+        Color.White.copy(alpha = 0.85f)
+    }
+
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (isDark) 0.dp else 6.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.06f),
-                spotColor = Color.Black.copy(alpha = 0.10f)
-            )
             .clip(shape)
-            .background(tint)
+            .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
+            .border(1.dp, borderColor, shape)
     ) {
         content()
-        if (border) {
-            // Hairline used sparingly, e.g. on the sunken controls.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(Color.Transparent)
-            )
-        }
     }
 }
 
@@ -59,8 +52,9 @@ fun GlassSurface(
 fun Color.luminanceSign(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 /**
- * Soft coloured halo. Kept because the mini player uses it behind artwork; in
- * the new skin it is a very low-alpha flat disc rather than a glow.
+ * Soft coloured glow used behind artwork/controls. Built from three stacked
+ * circles at decreasing alpha instead of a blur filter, so it costs nothing on
+ * low-end GPUs.
  */
 @Composable
 fun SoftGlow(
@@ -72,13 +66,13 @@ fun SoftGlow(
         Box(
             Modifier
                 .matchParentSize()
-                .background(color.copy(alpha = intensity * 0.16f), RoundedCornerShape(percent = 50))
+                .background(color.copy(alpha = intensity * 0.28f), RoundedCornerShape(percent = 50))
         )
         Box(
             Modifier
                 .matchParentSize()
                 .padding(18.dp)
-                .background(color.copy(alpha = intensity * 0.22f), RoundedCornerShape(percent = 50))
+                .background(color.copy(alpha = intensity * 0.45f), RoundedCornerShape(percent = 50))
         )
     }
 }
