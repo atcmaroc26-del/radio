@@ -140,6 +140,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.material)
+    implementation(libs.androidx.palette.ktx)
     implementation(libs.play.services.ads)
 
     // Retrofit / OkHttp — used for the public Radio Browser catalogue

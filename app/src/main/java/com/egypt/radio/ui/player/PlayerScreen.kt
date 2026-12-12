@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -68,6 +69,7 @@ import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.ShimmerItem
 import com.egypt.radio.ui.home.HomeViewModel
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,7 +120,7 @@ fun PlayerScreen(
             .offset { IntOffset(0, offsetY.value.roundToInt()) }
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectDragGestures(
+                detectDragGestures(
                     onDrag = { change, dragAmount ->
                         change.consume()
                         scope.launch {
