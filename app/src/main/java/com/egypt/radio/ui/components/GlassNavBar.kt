@@ -68,7 +68,7 @@ fun GlassNavBar(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 14.dp, top = 8.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp)
     ) {
         // Floating olive pill, like the reference's nav card - not an
         // edge-to-edge system bar.
