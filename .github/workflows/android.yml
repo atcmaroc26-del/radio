@@ -169,6 +169,19 @@ jobs:
           cp app/build/outputs/apk/sideload/app-sideload.apk \
              "sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
 
+      - name: Verify the installable APK
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          APK="sideload/egyptian-radio-${{ github.ref_name }}-install.apk"
+          APKSIGNER=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          echo "::notice title=Install APK::$(basename "$APK") ($(du -h "$APK" | cut -f1))"
+          "$APKSIGNER" verify --print-certs "$APK" > apk-certs.txt 2>&1 \
+            && echo "::notice title=APK signature::Verified v1/v2/v3 signature - installable" \
+            || echo "::error title=APK signature::apksigner verify failed - this APK will not install"
+          head -5 apk-certs.txt || true
+          "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 dump packagename "$APK" 2>/dev/null \
+            | head -1 | sed 's/^/::notice title=Package id::/' || true
+
       - name: Build bundle and APK
         if: steps.gate.outputs.run == 'true'
         run: |
