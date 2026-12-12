@@ -33,9 +33,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,13 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.SubcomposeAsyncImage
-import coil.request.ImageRequest
 import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
-import com.egypt.radio.ui.components.ShimmerItem
+import com.egypt.radio.ui.components.StationArt
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -391,31 +387,14 @@ fun RecentStationChip(station: RadioStation, isRtl: Boolean, onClick: () -> Unit
     }
 }
 
-/** Shared artwork loader: consistent placeholder + error behaviour + a11y label. */
+/** Shared artwork loader: delegates to [StationArt] for consistent fallbacks. */
 @Composable
 fun StationArtwork(station: RadioStation, modifier: Modifier = Modifier) {
-    val logoDescription = stringResource(R.string.cd_station_logo)
-    SubcomposeAsyncImage(
-        model = ImageRequest.Builder(LocalContext.current)
-            .data(station.logoUrl.ifBlank { null })
-            .crossfade(true)
-            .build(),
-        contentDescription = logoDescription,
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.08f)),
-        contentScale = ContentScale.Fit,
-        loading = { ShimmerItem(modifier = Modifier.fillMaxSize()) },
-        error = {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Radio,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
+    StationArt(
+        station = station,
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        iconSize = 26.dp
     )
 }
 
@@ -573,27 +552,15 @@ fun StationCard(
                     )
                 )
         ) {
-            SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(station.logoUrl.ifBlank { null })
-                    .crossfade(true)
-                    .build(),
-                contentDescription = null,
+            // Artwork fills the tile; broken or missing images fall back to a
+            // per-station branded tile (see StationArt).
+            StationArt(
+                station = station,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp),
-                contentScale = ContentScale.Fit,
-                loading = { ShimmerItem(modifier = Modifier.fillMaxSize()) },
-                error = {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Radio,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                }
+                    .padding(10.dp),
+                cornerRadius = 18.dp,
+                iconSize = 44.dp
             )
 
             IconButton(

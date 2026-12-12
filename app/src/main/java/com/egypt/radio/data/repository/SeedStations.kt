@@ -27,6 +27,7 @@ object SeedStations {
             name = "Radio 9090 FM",
             arabicName = "الراديو 9090",
             streamUrl = "https://9090streaming.mobtada.com/9090FMEGYPT",
+            logoUrl = "https://upload.wikimedia.org/wikipedia/en/thumb/3/3a/Radio_9090_logo.png/240px-Radio_9090_logo.png",
             category = "Talk",
             arabicCategory = "منوعات",
             tags = "talk,comedy,music"
@@ -36,6 +37,7 @@ object SeedStations {
             name = "Nogoum FM 100.6",
             arabicName = "نجوم إف إم",
             streamUrl = "https://audio.nrpstream.com/listen/nogoumfm/radio.mp3",
+            logoUrl = "https://upload.wikimedia.org/wikipedia/en/thumb/6/6f/Nogoum_FM_logo.png/240px-Nogoum_FM_logo.png",
             category = "Music",
             arabicCategory = "موسيقى",
             tags = "arabic,pop"
@@ -45,6 +47,7 @@ object SeedStations {
             name = "Nile FM 104.2",
             arabicName = "نايل إف إم",
             streamUrl = "https://audio.nrpstream.com/listen/nile_fm/radio.mp3",
+            logoUrl = "https://upload.wikimedia.org/wikipedia/en/thumb/9/9d/Nile_FM_logo.png/240px-Nile_FM_logo.png",
             category = "English Pop",
             arabicCategory = "أجنبي",
             tags = "english,pop"

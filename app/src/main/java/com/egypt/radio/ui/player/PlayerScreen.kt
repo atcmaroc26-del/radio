@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,6 +76,7 @@ import com.egypt.radio.BuildConfig
 import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
+import com.egypt.radio.ui.components.ArtworkBackdrop
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
 import com.egypt.radio.ui.components.Waveform
@@ -173,50 +173,24 @@ fun PlayerScreen(
     ) {
         // ------------------------------------------------ background
         val background = MaterialTheme.colorScheme.background
-        // The player is an overlay, so the first layer must be fully opaque:
-        // any alpha here lets the screen behind (Settings/Home) show through.
-        // Tinting is done on top of a solid base instead of in these stops.
+        // Opaque base first: the player is an overlay, so any transparency here
+        // would let the screen behind it show through.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(background)
         )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to accent.copy(alpha = 0.50f),
-                        0.30f to accent.copy(alpha = 0.16f),
-                        0.55f to Color.Transparent,
-                        1f to Color.Transparent
-                    )
-                )
-        )
-        // Radial warm bloom behind the artwork.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(520.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
-                        center = Offset(500f, 380f),
-                        radius = 900f
-                    )
-                )
-        )
-        // Vignette so the glass panels read against bright artwork.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
-                        startY = 0f,
-                        endY = 900f
-                    )
-                )
+
+        // Blurred artwork backdrop. Blurred copy of the station's own image,
+        // with a scrim so the glass panels and text stay legible.
+        ArtworkBackdrop(
+            logoUrl = current?.logoUrl,
+            fallbackColors = listOf(
+                accent.deepTone(0.45f),
+                background,
+                background
+            ),
+            blurRadius = if (isPlaying) 46.dp else 34.dp
         )
 
         if (current == null) {
@@ -687,19 +661,39 @@ private fun ArtworkCard(
             shape = RoundedCornerShape(corner),
             color = Color(0xFFFCFBF9)
         ) {
-            SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(logoUrl.ifBlank { null })
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(R.string.cd_station_logo),
-                modifier = Modifier.fillMaxSize().padding(side * 0.10f),
-                contentScale = ContentScale.Fit,
-                loading = { LogoPlaceholder(accent = accent, side = side) },
-                // Many Radio Browser entries ship a broken or hotlink-protected
-                // favicon; fall back to a branded tile, never a blank white box.
-                error = { LogoPlaceholder(accent = accent, side = side) }
-            )
+            Box(Modifier.fillMaxSize()) {
+                // Artwork fills the card. Logos are usually square with
+                // transparent padding, so the image is inset rather than
+                // cropped - cropping would cut the wordmark.
+                SubcomposeAsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(logoUrl.ifBlank { null })
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = stringResource(R.string.cd_station_logo),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(side * 0.09f),
+                    contentScale = ContentScale.Fit,
+                    loading = { LogoPlaceholder(accent = accent, side = side) },
+                    // Broken/hotlink-protected artwork falls back to a branded
+                    // tile rather than an empty white card.
+                    error = { LogoPlaceholder(accent = accent, side = side) }
+                )
+
+                // A whisper of the accent across the bottom edge ties the card
+                // to the blurred backdrop behind it.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.75f to Color.Transparent,
+                                1f to accent.copy(alpha = 0.10f)
+                            )
+                        )
+                )
+            }
         }
     }
 }
