@@ -56,16 +56,29 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p ci-artifacts
+          set -o pipefail
           ./gradlew --no-daemon --stacktrace --console=plain testDebugUnitTest \
             2>&1 | tee ci-artifacts/build.log
 
+      - name: Report compile errors as annotations
+        if: always()
+        run: |
+          if [ -f ci-artifacts/build.log ]; then
+            grep -E "^(e|w): |Unresolved reference|Execution failed|What went wrong|Caused by" ci-artifacts/build.log \
+              | head -40 | sed 's/^/::error::/' || true
+          fi
+
       - name: Android Lint
         if: steps.tests.outcome == 'success'
-        run: ./gradlew --no-daemon --stacktrace --console=plain lintDebug 2>&1 | tee -a ci-artifacts/build.log
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain lintDebug 2>&1 | tee -a ci-artifacts/build.log
 
       - name: Assemble debug APK
         if: steps.tests.outcome == 'success'
-        run: ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee -a ci-artifacts/build.log
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee -a ci-artifacts/build.log
 
       - name: Collect artifacts
         if: always()
