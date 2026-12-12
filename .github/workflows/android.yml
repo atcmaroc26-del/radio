@@ -179,8 +179,8 @@ jobs:
             && echo "::notice title=APK signature::Verified v1/v2/v3 signature - installable" \
             || echo "::error title=APK signature::apksigner verify failed - this APK will not install"
           head -5 apk-certs.txt || true
-          "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 dump packagename "$APK" 2>/dev/null \
-            | head -1 | sed 's/^/::notice title=Package id::/' || true
+          "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null \
+            | grep -E "^package:" | sed 's/^/::notice title=APK identity::/' || true
 
       - name: Build bundle and APK
         if: steps.gate.outputs.run == 'true'
