@@ -129,4 +129,8 @@
     <string name="playing_live">بث مباشر</string>
     <string name="send_report">إرسال البلاغ</string>
     <string name="reset">إعادة ضبط</string>
+    <string name="tab_library">المكتبة</string>
+    <string name="tab_settings">الإعدادات</string>
+    <string name="playlist">قائمة تشغيل</string>
+    <string name="online_directory">دليل الإذاعات</string>
 </resources>

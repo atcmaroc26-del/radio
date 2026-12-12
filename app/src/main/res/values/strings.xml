@@ -137,4 +137,8 @@
     <string name="playing_live">Playing live</string>
     <string name="send_report">Send report</string>
     <string name="reset">Reset</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_settings">Preferences</string>
+    <string name="playlist">Playlist</string>
+    <string name="online_directory">Radio Browser</string>
 </resources>

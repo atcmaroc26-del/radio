@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.ui.components.EmptyState
+import com.egypt.radio.ui.components.HeaderCircleButton
+import com.egypt.radio.ui.components.ScreenHeader
 import com.egypt.radio.ui.home.HomeViewModel
 
 /**
@@ -41,30 +43,17 @@ fun PlaylistDetailScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = playlist?.name ?: stringResource(R.string.playlists),
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showDeleteConfirm = true }) {
-                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
+            ScreenHeader(
+                title = playlist?.name ?: stringResource(R.string.playlists),
+                subtitle = stringResource(R.string.playlist),
+                onBack = onBackClick
+            ) {
+                HeaderCircleButton(
+                    icon = Icons.Default.Delete,
+                    description = stringResource(R.string.delete),
+                    onClick = { showDeleteConfirm = true }
                 )
-            )
+            }
         }
     ) { paddingValues ->
         if (stations.isEmpty()) {

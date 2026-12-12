@@ -22,6 +22,8 @@ import coil.compose.SubcomposeAsyncImage
 import com.egypt.radio.R
 import com.egypt.radio.data.model.Station
 import com.egypt.radio.ui.components.EmptyState
+import com.egypt.radio.ui.components.HeaderCircleButton
+import com.egypt.radio.ui.components.ScreenHeader
 import com.egypt.radio.ui.home.DirectoryUiState
 import com.egypt.radio.ui.home.HomeViewModel
 
@@ -45,17 +47,10 @@ fun DirectoryScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.browse_directory), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
+            ScreenHeader(
+                title = stringResource(R.string.browse_directory),
+                subtitle = stringResource(R.string.online_directory),
+                onBack = onBackClick
             )
         }
     ) { padding ->

@@ -33,9 +33,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.egypt.radio.ui.home.HomeViewModel
+import com.egypt.radio.ui.components.HeaderCircleButton
+import com.egypt.radio.ui.components.ScreenHeader
 import com.egypt.radio.ui.theme.LocalDynamicPrimary
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,26 +57,20 @@ fun EqualizerScreen(
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = dynamicPrimary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.audio_studio), fontWeight = FontWeight.Black, letterSpacing = 1.sp, fontSize = 18.sp)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.cd_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.resetEqualizer() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = androidx.compose.ui.res.stringResource(com.egypt.radio.R.string.reset), tint = dynamicPrimary)
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+            ScreenHeader(
+                title = stringResource(R.string.audio_studio),
+                subtitle = stringResource(R.string.equalizer),
+                onBack = onBackClick
+            ) {
+                HeaderCircleButton(
+                    icon = Icons.Default.Refresh,
+                    description = stringResource(R.string.reset),
+                    tint = dynamicPrimary,
+                    onClick = { viewModel.resetEqualizer() }
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },

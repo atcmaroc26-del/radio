@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.ui.components.EmptyState
+import com.egypt.radio.ui.components.HeaderCircleButton
+import com.egypt.radio.ui.components.ScreenHeader
 import com.egypt.radio.ui.home.HomeViewModel
 import com.egypt.radio.ui.home.LibrarySort
 import com.egypt.radio.ui.home.StationCard
@@ -35,47 +37,45 @@ fun LikedScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.favorites), fontWeight = FontWeight.ExtraBold) },
-                actions = {
-                    Box {
-                        IconButton(onClick = { showSortMenu = true }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort_by))
-                        }
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false }
-                        ) {
-                            LibrarySort.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                when (option) {
-                                                    LibrarySort.A_Z -> R.string.sort_az
-                                                    LibrarySort.RECENT -> R.string.sort_recent
-                                                    LibrarySort.MOST_PLAYED -> R.string.sort_most_played
-                                                }
-                                            )
+            ScreenHeader(
+                title = stringResource(R.string.favorites),
+                subtitle = stringResource(R.string.tab_library)
+            ) {
+                Box {
+                    HeaderCircleButton(
+                        icon = Icons.AutoMirrored.Filled.Sort,
+                        description = stringResource(R.string.sort_by),
+                        onClick = { showSortMenu = true }
+                    )
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false }
+                    ) {
+                        LibrarySort.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            when (option) {
+                                                LibrarySort.A_Z -> R.string.sort_az
+                                                LibrarySort.RECENT -> R.string.sort_recent
+                                                LibrarySort.MOST_PLAYED -> R.string.sort_most_played
+                                            }
                                         )
-                                    },
-                                    onClick = {
-                                        viewModel.setLibrarySort(option)
-                                        showSortMenu = false
-                                    },
-                                    leadingIcon = {
-                                        RadioButton(selected = sort == option, onClick = null)
-                                    }
-                                )
-                            }
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.setLibrarySort(option)
+                                    showSortMenu = false
+                                },
+                                leadingIcon = {
+                                    RadioButton(selected = sort == option, onClick = null)
+                                }
+                            )
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
-            )
+                }
+            }
         }
     ) { paddingValues ->
         if (favoriteStations.isEmpty()) {

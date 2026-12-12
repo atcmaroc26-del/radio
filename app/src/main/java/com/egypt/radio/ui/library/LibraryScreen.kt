@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import com.egypt.radio.R
 import com.egypt.radio.data.model.Playlist
 import com.egypt.radio.ui.components.EmptyState
+import com.egypt.radio.ui.components.GlassSurface
+import com.egypt.radio.ui.components.HeaderCircleButton
+import com.egypt.radio.ui.components.ScreenHeader
 import com.egypt.radio.ui.home.HomeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,21 +40,16 @@ fun LibraryScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.playlists), fontWeight = FontWeight.ExtraBold) },
-                actions = {
-                    IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = stringResource(R.string.new_playlist)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
+            ScreenHeader(
+                title = stringResource(R.string.playlists),
+                subtitle = stringResource(R.string.tab_library)
+            ) {
+                HeaderCircleButton(
+                    icon = Icons.Default.Add,
+                    description = stringResource(R.string.new_playlist),
+                    onClick = { showCreateDialog = true }
                 )
-            )
+            }
         }
     ) { paddingValues ->
         if (playlists.isEmpty()) {
@@ -105,18 +103,29 @@ fun PlaylistItem(
     var showRename by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    Row(
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        tint = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) { Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surface),
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                        )
+                    )
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -164,7 +173,7 @@ fun PlaylistItem(
                 )
             }
         }
-    }
+    } }
 
     if (showRename) {
         var newName by remember { mutableStateOf(playlist.name) }
