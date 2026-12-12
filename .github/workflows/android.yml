@@ -143,7 +143,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.jks
             printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
               "$GITHUB_WORKSPACE/release-keystore.jks" \
