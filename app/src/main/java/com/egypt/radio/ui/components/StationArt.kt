@@ -35,6 +35,24 @@ import kotlin.math.abs
  * tile whose hue is derived from its id - stable across launches, and enough
  * variety that a grid of stations still looks alive.
  */
+/**
+ * Best available artwork URL for a station.
+ *
+ * Order of preference:
+ *  1. the station's own `logoUrl` (curated entries, or a directory favicon)
+ *  2. the favicon served by the stream's host, which is where most broadcasters
+ *     publish their mark - a public, non-scraped resource
+ * Missing artwork is handled by [StationArt]'s branded fallback.
+ */
+fun artworkUrlFor(station: RadioStation): String? {
+    if (station.logoUrl.isNotBlank()) return station.logoUrl
+    val host = runCatching {
+        android.net.Uri.parse(station.streamUrl).host
+    }.getOrNull() ?: return null
+    if (host.isBlank()) return null
+    return "https://$host/favicon.ico"
+}
+
 @Composable
 fun StationArt(
     station: RadioStation,
@@ -58,10 +76,11 @@ fun StationArt(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (station.logoUrl.isNotBlank()) {
+        val url = remember(station.id, station.logoUrl, station.streamUrl) { artworkUrlFor(station) }
+        if (url != null) {
             SubcomposeAsyncImage(
                 model = ImageRequest.Builder(context)
-                    .data(station.logoUrl)
+                    .data(url)
                     .crossfade(true)
                     .build(),
                 contentDescription = null,

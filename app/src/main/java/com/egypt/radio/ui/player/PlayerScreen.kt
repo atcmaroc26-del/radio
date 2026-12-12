@@ -77,6 +77,7 @@ import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.ArtworkBackdrop
+import com.egypt.radio.ui.components.artworkUrlFor
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
 import com.egypt.radio.ui.components.Waveform
@@ -184,7 +185,7 @@ fun PlayerScreen(
         // Blurred artwork backdrop. Blurred copy of the station's own image,
         // with a scrim so the glass panels and text stay legible.
         ArtworkBackdrop(
-            logoUrl = current?.logoUrl,
+            logoUrl = current?.let { artworkUrlFor(it) },
             fallbackColors = listOf(
                 accent.deepTone(0.45f),
                 background,
@@ -302,7 +303,7 @@ fun PlayerScreen(
 
             // Artwork card
             ArtworkCard(
-                logoUrl = current.logoUrl,
+                logoUrl = artworkUrlFor(current).orEmpty(),
                 accent = accent,
                 isPlaying = isPlaying,
                 accentAlpha = accent.copy(alpha = 1f),
