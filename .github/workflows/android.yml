@@ -3,6 +3,7 @@ name: Android CI
 on:
   push:
     branches: ["main", "arena/**"]
+    tags: ["v*"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -22,14 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
@@ -37,46 +36,29 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Make wrapper executable
-        run: chmod +x ./gradlew
-
-      # The Android Gradle Plugin installs build-tools/platforms itself, so an
-      # explicit SDK setup action is not required (and was the previous failure).
-      - name: Set up Android SDK location
+      - name: Prepare build
         run: |
+          chmod +x ./gradlew
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          mkdir -p ci-artifacts
 
-      - name: Accept SDK licenses
-        run: |
-          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-
-      - name: Compile + unit tests
+      - name: Compile and run unit tests
         id: tests
         continue-on-error: true
         run: |
-          mkdir -p ci-artifacts
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace --console=plain testDebugUnitTest \
-            2>&1 | tee ci-artifacts/build.log
+          ./gradlew --no-daemon --stacktrace --console=plain testDebugUnitTest 2>&1 | tee ci-artifacts/build.log
 
-      - name: Summarise unit-test results
+      - name: Report annotations
         if: always()
         run: |
+          if [ -f ci-artifacts/build.log ]; then
+            grep -E "^e: |Unresolved reference|Execution failed|What went wrong" ci-artifacts/build.log | head -30 | sed 's/^/::error::/' || true
+          fi
           if ls app/build/test-results/testDebugUnitTest/*.xml >/dev/null 2>&1; then
             total=$(grep -ho 'tests="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
             fails=$(grep -ho 'failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
             echo "::notice title=Unit tests::$total tests, $fails failures"
-          else
-            echo "::warning title=Unit tests::No test results were produced"
-          fi
-
-      - name: Report compile errors as annotations
-        if: always()
-        run: |
-          if [ -f ci-artifacts/build.log ]; then
-            grep -E "^(e|w): |Unresolved reference|Execution failed|What went wrong|Caused by" ci-artifacts/build.log \
-              | head -40 | sed 's/^/::error::/' || true
           fi
 
       - name: Android Lint
@@ -94,20 +76,20 @@ jobs:
       - name: Collect artifacts
         if: always()
         run: |
-          mkdir -p ci-artifacts
           find app/build/outputs -name "*.apk" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
           find app/build/test-results -name "*.xml" -exec cp -v {} ci-artifacts/ \; 2>/dev/null || true
+          ls -la ci-artifacts || true
 
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: egyptian-radio-debug-apk
-          path: ci-artifacts/**/*.apk
+          path: ci-artifacts/*.apk
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload build log + test results
+      - name: Upload build log and test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -118,12 +100,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Fail if compilation/tests failed
+      - name: Note APK
+        if: always()
+        run: |
+          if ls ci-artifacts/*.apk >/dev/null 2>&1; then
+            echo "::notice title=Debug APK::$(ls ci-artifacts/*.apk | xargs -n1 basename) ($(du -h ci-artifacts/*.apk | cut -f1))"
+          else
+            echo "::warning title=No APK::The debug APK was not produced"
+          fi
+
+      - name: Fail when compilation or tests failed
         if: steps.tests.outcome != 'success'
         run: exit 1
 
-  # Play-ready bundle when a version tag (v*) is pushed. Signs with the release
-  # keystore when the KEYSTORE_* secrets exist, otherwise builds unsigned.
   release:
     name: Release build (AAB + APK)
     runs-on: ubuntu-latest
@@ -133,7 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip when not a version tag
+      - name: Check for version tag
         id: gate
         run: |
           if echo "$GITHUB_REF" | grep -qE '^refs/tags/v'; then
@@ -143,24 +132,26 @@ jobs:
             echo "::notice::Not a version tag ($GITHUB_REF) - release build skipped"
           fi
 
-      - name: Set up JDK 17
+      - uses: actions/setup-java@v4
         if: steps.gate.outputs.run == 'true'
-        uses: actions/setup-java@v4
         with:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Make wrapper executable
+      - name: Prepare signing
         if: steps.gate.outputs.run == 'true'
-        run: chmod +x ./gradlew
-
-      - name: Decode release keystore
-        if: steps.gate.outputs.run == 'true' && secrets.KEYSTORE_BASE64 != ''
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.jks
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$GITHUB_WORKSPACE/release-keystore.jks" \
-            "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+          chmod +x ./gradlew
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.jks
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$GITHUB_WORKSPACE/release-keystore.jks" \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+            echo "::notice::Release keystore decoded - bundle will be signed"
+          else
+            echo "::warning::No KEYSTORE_BASE64 secret - building an UNSIGNED bundle"
+          fi
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
