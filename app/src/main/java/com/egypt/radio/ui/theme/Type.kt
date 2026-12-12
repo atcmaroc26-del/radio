@@ -15,8 +15,6 @@ import androidx.compose.ui.unit.sp
  * needs a monospaced face. Everything uses platform fonts so the APK stays
  * small and Arabic shaping is left to the system.
  */
-private val Sans = FontFamily.SansSerif
-
 private val tight = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.None
