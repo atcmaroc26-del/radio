@@ -63,12 +63,6 @@ interface RadioDao {
     @Update
     suspend fun updateStation(station: RadioStation)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertStation(station: RadioStation)
-
-    @Update
-    suspend fun updateStation(station: RadioStation)
-
     @Query("UPDATE radio_stations SET isFavorite = :isFavorite WHERE id = :id")
     suspend fun updateFavoriteStatus(id: String, isFavorite: Boolean)
 
