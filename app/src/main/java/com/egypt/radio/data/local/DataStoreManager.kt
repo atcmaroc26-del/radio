@@ -53,7 +53,7 @@ class DataStoreManager @Inject constructor(@ApplicationContext private val conte
 
     val themeState: Flow<ThemeState> = context.dataStore.data
         .map { preferences ->
-            val themeName = preferences[THEME_STATE] ?: ThemeState.DARK.name
+            val themeName = preferences[THEME_STATE] ?: ThemeState.LIGHT.name
             ThemeState.valueOf(themeName)
         }
 

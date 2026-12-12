@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -25,12 +24,11 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Animated "live" waveform.
+ * Animated level meter, used where a live signal needs to be visible.
  *
- * Each bar is driven by a travelling sine with a per-bar offset and random
- * phase, so the motion looks organic rather than a row of identical bouncing
- * boxes. One [Canvas] draw call for the whole thing — far cheaper than N
- * composables, and it degrades to a static, faded line when paused.
+ * In the switchboard skin this is a row of uniform vertical ticks whose heights
+ * are modulated - deliberately mechanical, matching the tuning ruler. One
+ * Canvas for the whole strip.
  */
 @Composable
 fun Waveform(
@@ -43,10 +41,7 @@ fun Waveform(
     gap: Dp = 4.dp
 ) {
     val phases = remember(barCount) {
-        List(barCount) { index ->
-            // Deterministic pseudo-random phase so it is stable across recompositions.
-            (((index * 7919) % 997) / 997f)
-        }
+        List(barCount) { index -> ((index * 7919) % 997) / 997f }
     }
 
     val transition = rememberInfiniteTransition(label = "wave")
@@ -54,60 +49,35 @@ fun Waveform(
         initialValue = 0f,
         targetValue = (2 * Math.PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 2000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "wave_t"
     )
 
-    val fade by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
-        label = "wave_fade"
-    )
+    Canvas(modifier = modifier.fillMaxWidth().height(height)) {
+        val stride = (barWidth + gap).toPx()
+        val totalWidth = stride * (barCount - 1) + barWidth.toPx()
+        val startX = (size.width - totalWidth) / 2f
+        val midY = size.height / 2f
 
-    Box(modifier = modifier.fillMaxWidth().height(height)) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(height)) {
-            val totalBars = barCount
-            val stride = (barWidth + gap).toPx()
-            val startX = (size.width - (stride * (totalBars - 1) + barWidth.toPx())) / 2f
-            val midY = size.height / 2f
-            val maxBar = size.height
-
-            phases.forEachIndexed { i, random ->
-                val progress = i / totalBars.toFloat()
-
-                // Envelope: taller in the middle, taper to the edges.
-                val envelope = (1f - abs(progress - 0.5f) * 1.55f).coerceIn(0.18f, 1f)
-
-                val amplitude = if (isPlaying) {
-                    // Two overlapping sines + the per-bar phase = organic motion.
-                    val a = sin(t * 1.7f + i * 0.55f + random * 6.28f)
-                    val b = sin(t * 0.9f - i * 0.31f + random * 3.14f) * 0.55f
-                    ((abs(a + b) * 0.5f) + 0.16f).coerceIn(0.08f, 1f)
-                } else {
-                    0.12f + random * 0.05f
-                }
-
-                val barHeight = (maxBar * envelope * amplitude).coerceAtLeast(barWidth.toPx())
-                val x = startX + i * stride
-                val top = midY - barHeight / 2f
-
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            color.copy(alpha = if (isPlaying) fade else 0.35f),
-                            color.copy(alpha = if (isPlaying) fade * 0.55f else 0.18f)
-                        ),
-                        startY = top,
-                        endY = top + barHeight
-                    ),
-                    topLeft = Offset(x, top),
-                    size = Size(barWidth.toPx(), barHeight),
-                    cornerRadius = CornerRadius(barWidth.toPx() / 2f)
-                )
+        phases.forEachIndexed { i, random ->
+            val progress = i / barCount.toFloat()
+            val envelope = (1f - abs(progress - 0.5f) * 1.5f).coerceIn(0.2f, 1f)
+            val amplitude = if (isPlaying) {
+                val a = sin(t * 1.7f + i * 0.55f + random * 6.28f)
+                val b = sin(t * 0.9f - i * 0.31f + random * 3.14f) * 0.55f
+                ((abs(a + b) * 0.5f) + 0.16f).coerceIn(0.08f, 1f)
+            } else {
+                0.14f + random * 0.06f
             }
+            val barHeight = (size.height * envelope * amplitude).coerceAtLeast(barWidth.toPx())
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(startX + i * stride, midY - barHeight / 2f),
+                size = Size(barWidth.toPx(), barHeight),
+                cornerRadius = CornerRadius(barWidth.toPx() / 2f)
+            )
         }
     }
 }
@@ -125,7 +95,7 @@ fun MiniEqualizerBars(color: Color, modifier: Modifier = Modifier, playing: Bool
 
     Canvas(modifier = modifier.height(12.dp).fillMaxWidth()) {
         val bars = 3
-        val gap = size.width * 0.18f
+        val gap = size.width * 0.2f
         val w = (size.width - gap * (bars - 1)) / bars
         repeat(bars) { i ->
             val phase = (t + i * 0.33f) % 1f

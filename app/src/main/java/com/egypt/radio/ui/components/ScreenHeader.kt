@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -33,11 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.egypt.radio.R
+import com.egypt.radio.ui.theme.EyebrowStyle
 
 /**
- * Header used by the secondary screens (playlists, liked, settings, directory,
- * equalizer). Replaces [androidx.compose.material3.TopAppBar] so every screen
- * shares the same accent wash, oversized title and circular glass controls.
+ * Header for the secondary screens (playlists, liked, settings, directory,
+ * equalizer): a small blue eyebrow over a heavy title, on the plain desk.
+ * No gradient band - the new skin separates content with cards, not washes.
  */
 @Composable
 fun ScreenHeader(
@@ -49,16 +49,9 @@ fun ScreenHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        Color.Transparent
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)
+            .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
     ) {
         Row(
             modifier = Modifier
@@ -78,15 +71,16 @@ fun ScreenHeader(
                 if (subtitle != null) {
                     Text(
                         text = subtitle.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = EyebrowStyle,
                         color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -101,18 +95,17 @@ fun ScreenHeader(
     }
 }
 
-/** Circular glass icon button, shared by the headers. */
+/** Circular white key, shared by the headers. */
 @Composable
 fun HeaderCircleButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
-    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+    tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
     GlassSurface(
         modifier = Modifier.size(42.dp),
-        shape = CircleShape,
-        tint = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = CircleShape
     ) {
         Box(
             Modifier
