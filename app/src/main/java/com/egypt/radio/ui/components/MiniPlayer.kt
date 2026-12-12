@@ -34,8 +34,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -43,8 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
-import coil.request.ImageRequest
 import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import kotlin.math.abs
@@ -71,7 +67,6 @@ fun MiniPlayer(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val displayName = if (isRtl && station.arabicName.isNotEmpty()) station.arabicName else station.name
     val accent = MaterialTheme.colorScheme.primary
-    val context = LocalContext.current
 
     val scale by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.985f,
@@ -138,26 +133,11 @@ fun MiniPlayer(
                         modifier = Modifier.size(60.dp),
                         intensity = if (isPlaying) 0.5f else 0.25f
                     )
-                    SubcomposeAsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(station.logoUrl.ifBlank { null })
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(Color.White.copy(alpha = 0.9f)),
-                        contentScale = ContentScale.Fit,
-                        error = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                                )
-                            }
-                        }
+                    StationArt(
+                        station = station,
+                        modifier = Modifier.size(52.dp),
+                        cornerRadius = 15.dp,
+                        iconSize = 22.dp
                     )
                 }
 

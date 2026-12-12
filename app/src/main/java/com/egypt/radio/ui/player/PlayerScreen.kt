@@ -77,6 +77,7 @@ import com.egypt.radio.R
 import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.ArtworkBackdrop
+import com.egypt.radio.ui.components.GeneratedArtwork
 import com.egypt.radio.ui.components.artworkUrlFor
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
@@ -303,7 +304,8 @@ fun PlayerScreen(
 
             // Artwork card
             ArtworkCard(
-                logoUrl = artworkUrlFor(current).orEmpty(),
+                station = current,
+                logoUrl = current.logoUrl,
                 accent = accent,
                 isPlaying = isPlaying,
                 accentAlpha = accent.copy(alpha = 1f),
@@ -593,6 +595,7 @@ fun PlayerScreen(
 
 @Composable
 private fun ArtworkCard(
+    station: RadioStation,
     logoUrl: String,
     accent: Color,
     isPlaying: Boolean,
@@ -663,24 +666,32 @@ private fun ArtworkCard(
             color = Color(0xFFFCFBF9)
         ) {
             Box(Modifier.fillMaxSize()) {
-                // Artwork fills the card. Logos are usually square with
-                // transparent padding, so the image is inset rather than
-                // cropped - cropping would cut the wordmark.
-                SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(logoUrl.ifBlank { null })
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = stringResource(R.string.cd_station_logo),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(side * 0.09f),
-                    contentScale = ContentScale.Fit,
-                    loading = { LogoPlaceholder(accent = accent, side = side) },
-                    // Broken/hotlink-protected artwork falls back to a branded
-                    // tile rather than an empty white card.
-                    error = { LogoPlaceholder(accent = accent, side = side) }
+                // Always draw the station's generated cover first; a real logo
+                // then draws on top, inset (logos are square with transparent
+                // padding, so cropping would cut the wordmark).
+                GeneratedArtwork(
+                    seed = station.id,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = corner,
+                    iconSize = side * 0.30f
                 )
+
+                if (logoUrl.isNotBlank()) {
+                    SubcomposeAsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(logoUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = stringResource(R.string.cd_station_logo),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(side * 0.13f)
+                            .clip(RoundedCornerShape(corner * 0.45f)),
+                        contentScale = ContentScale.Fit,
+                        loading = { },
+                        error = { }
+                    )
+                }
 
                 // A whisper of the accent across the bottom edge ties the card
                 // to the blurred backdrop behind it.
@@ -865,34 +876,6 @@ private fun BigPlayButton(
     }
 }
 
-/**
- * Shown while the favicon loads and whenever it fails. Stations whose logo URL
- * is dead used to render a blank white card in the middle of the player, which
- * read as a rendering bug; this keeps the artwork slot intentional.
- */
-@Composable
-private fun LogoPlaceholder(accent: Color, side: androidx.compose.ui.unit.Dp) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accent.copy(alpha = 0.22f),
-                        accent.copy(alpha = 0.06f)
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Radio,
-            contentDescription = null,
-            modifier = Modifier.size(side * 0.28f),
-            tint = accent.copy(alpha = 0.65f)
-        )
-    }
-}
 
 @Composable
 private fun StatusLine(

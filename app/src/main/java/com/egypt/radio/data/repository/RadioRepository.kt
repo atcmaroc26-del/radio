@@ -39,8 +39,9 @@ class RadioRepository @Inject constructor(
 
     // ------------------------------------------------------------------ seeding
     suspend fun initializeDatabase() {
-        // INSERT OR IGNORE: existing rows (and user edits) are preserved.
-        radioDao.insertStations(SeedStations.stations)
+        // Existing rows (favourites, play counts) are preserved, but artwork is
+        // refreshed so stations seeded before logo support gain their image.
+        radioDao.seedStations(SeedStations.stations)
     }
 
     // ------------------------------------------------------------------ favourites
