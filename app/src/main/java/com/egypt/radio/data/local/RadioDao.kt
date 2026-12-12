@@ -35,25 +35,11 @@ interface RadioDao {
     @Query("SELECT * FROM radio_stations WHERE playCount > 0 ORDER BY playCount DESC, lastPlayedTimestamp DESC LIMIT 20")
     fun getMostPlayed(): Flow<List<RadioStation>>
 
-    /**
-     * Seeding insert: an already-known station is never overwritten, except for
-     * its artwork. Curated rows that shipped before we had logo URLs would
-     * otherwise keep an empty logoUrl forever, so the artwork is refreshed on
-     * every launch while favourites, play counts and user edits are preserved.
-     */
-    @Transaction
-    suspend fun seedStations(stations: List<RadioStation>) {
-        insertStationsIgnoring(stations)
-        stations.forEach { station ->
-            if (station.logoUrl.isNotBlank()) {
-                updateLogoUrl(station.id, station.logoUrl)
-            }
-        }
-    }
-
+    /** Seeding insert: an already-known station is never overwritten. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertStationsIgnoring(stations: List<RadioStation>)
+    suspend fun insertStations(stations: List<RadioStation>)
 
+    /** Refreshes only the artwork, leaving favourites and play counts intact. */
     @Query("UPDATE radio_stations SET logoUrl = :logoUrl WHERE id = :id AND logoUrl != :logoUrl")
     suspend fun updateLogoUrl(id: String, logoUrl: String)
 

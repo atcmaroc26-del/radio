@@ -29,7 +29,7 @@ class RadioRepositoryTest {
         repository.initializeDatabase()
 
         val inserted = slot<List<RadioStation>>()
-        coVerify(exactly = 1) { dao.insertStationsIgnoring(capture(inserted)) }
+        coVerify(exactly = 1) { dao.insertStations(capture(inserted)) }
         assertEquals(SeedStations.stations.size, inserted.captured.size)
         // The old implementation deleted every row before re-inserting it.
         coVerify(exactly = 0) { dao.deleteUserStation(any()) }
