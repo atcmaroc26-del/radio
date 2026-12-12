@@ -46,6 +46,35 @@ keyPassword=…
 Without them the build still succeeds: debug builds use Google's official test ad
 IDs and release builds are unsigned (so they cannot be uploaded by accident).
 
+## Continuous integration
+
+`.github/workflows/android.yml` builds on every push to `main` / `arena/**`:
+
+| Job | Trigger | Output |
+| --- | --- | --- |
+| `build` | every push / PR | unit tests, lint, **debug APK** (`egyptian-radio-debug-apk`) |
+| `release` | push of a `v*` tag | **signed-or-unsigned AAB + release APK**, attached to the GitHub release |
+
+### Signing for Play (one-time, 5 minutes)
+
+Play rejects unsigned bundles, so add your upload key as repository secrets:
+
+```bash
+# create an upload key (keep the .jks file safe — losing it means a new key)
+keytool -genkeypair -v -keystore upload-keystore.jks -alias upload \
+  -keyalg RSA -keysize 2048 -validity 10000
+
+# base64 it and store all four as GitHub secrets
+base64 -w0 upload-keystore.jks | pbcopy   # or: base64 -w0 upload-keystore.jks
+gh secret set KEYSTORE_BASE64   < <(base64 -w0 upload-keystore.jks)
+gh secret set KEYSTORE_PASSWORD --body "<store password>"
+gh secret set KEY_ALIAS         --body "upload"
+gh secret set KEY_PASSWORD      --body "<key password>"
+```
+
+Then `git tag v1.3.1 && git push origin v1.3.1` produces a signed AAB you can
+upload straight to the Play Console.
+
 ## Publishing checklist (Google Play)
 
 - [ ] Replace `PRIVACY_POLICY_URL`, `SUPPORT_EMAIL` and `SUPPORT_URL` in
