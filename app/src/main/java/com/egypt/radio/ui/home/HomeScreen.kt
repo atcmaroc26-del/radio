@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,16 +130,14 @@ fun HomeScreen(
                             letterSpacing = 2.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        // Kept at 24sp so "Egyptian Radio" fits on one line next
+                        // to the two header buttons on a 360dp-wide phone.
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp),
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = 17.sp,
-                                maxFontSize = 26.sp
-                            )
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     HeaderIconButton(
