@@ -71,10 +71,6 @@ fun EqualizerScreen(
             }
         },
         containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Column(
             modifier = Modifier
