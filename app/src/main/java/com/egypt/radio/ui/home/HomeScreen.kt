@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +62,8 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onStationClick: (RadioStation) -> Unit,
     onBrowseDirectory: () -> Unit,
-    onAddStation: () -> Unit
+    onAddStation: () -> Unit,
+    contentBottomPadding: androidx.compose.ui.unit.Dp = 140.dp
 ) {
     val stations by viewModel.allStations.collectAsState()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
@@ -109,7 +111,7 @@ fun HomeScreen(
                         Brush.verticalGradient(
                             listOf(
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
-                                MaterialTheme.colorScheme.background
+                                Color.Transparent
                             )
                         )
                     )
@@ -131,10 +133,14 @@ fun HomeScreen(
                         )
                         Text(
                             text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 17.sp,
+                                maxFontSize = 26.sp
+                            )
                         )
                     }
                     HeaderIconButton(
@@ -175,7 +181,7 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = paddingValues.calculateTopPadding() + 8.dp,
-                bottom = 140.dp
+                bottom = contentBottomPadding
             ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

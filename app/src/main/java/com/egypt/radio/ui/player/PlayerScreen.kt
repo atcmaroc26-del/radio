@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.*
@@ -78,8 +79,6 @@ import com.egypt.radio.data.model.RadioStation
 import com.egypt.radio.player.PlaybackState
 import com.egypt.radio.ui.components.EmptyState
 import com.egypt.radio.ui.components.GlassSurface
-import com.egypt.radio.ui.components.ShimmerItem
-import com.egypt.radio.ui.components.SoftGlow
 import com.egypt.radio.ui.components.Waveform
 import com.egypt.radio.ui.player.rememberArtworkColor
 import com.egypt.radio.ui.home.HomeViewModel
@@ -174,15 +173,23 @@ fun PlayerScreen(
     ) {
         // ------------------------------------------------ background
         val background = MaterialTheme.colorScheme.background
+        // The player is an overlay, so the first layer must be fully opaque:
+        // any alpha here lets the screen behind (Settings/Home) show through.
+        // Tinting is done on top of a solid base instead of in these stops.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(background)
+        )
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to accent.copy(alpha = 0.55f),
-                        0.35f to accent.copy(alpha = 0.18f),
-                        0.62f to background,
-                        1f to background
+                        0f to accent.copy(alpha = 0.50f),
+                        0.30f to accent.copy(alpha = 0.16f),
+                        0.55f to Color.Transparent,
+                        1f to Color.Transparent
                     )
                 )
         )
@@ -617,21 +624,27 @@ private fun ArtworkCard(
     accentAlpha: Color,
     modifier: Modifier = Modifier
 ) {
-    val lift by animateDpAsState(
-        targetValue = if (isPlaying) 26.dp else 12.dp,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
-        label = "artwork_lift"
-    )
-
+    // No hard-coded dp here: the card is a square sized from the width the
+    // caller gives it, so narrow and short screens both fit.
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        val cardSize = maxWidth.coerceAtMost(268.dp)
-        SoftGlow(
-            color = accentAlpha,
-            modifier = Modifier.size(cardSize * 1.27f),
-            intensity = if (isPlaying) 0.55f else 0.30f
+        val side = maxWidth.coerceAtLeast(120.dp)
+        val corner = side * 0.14f
+        val glowAlpha = if (isPlaying) 0.55f else 0.30f
+
+        Box(
+            modifier = Modifier
+                .size(side * 1.16f)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            accentAlpha.copy(alpha = 0.32f * glowAlpha),
+                            accentAlpha.copy(alpha = 0.10f * glowAlpha),
+                            Color.Transparent
+                        )
+                    )
+                )
         )
 
-        // Rotating accent ring — reads as "spinning" without rotating the artwork.
         val spin by rememberInfiniteTransition(label = "ring").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
@@ -644,7 +657,7 @@ private fun ArtworkCard(
 
         Canvas(
             modifier = Modifier
-                .size(cardSize * 1.24f)
+                .size(side * 1.10f)
                 .rotate(if (isPlaying) spin else 0f)
         ) {
             val stroke = 2.5.dp.toPx()
@@ -665,14 +678,13 @@ private fun ArtworkCard(
 
         Surface(
             modifier = Modifier
-                .size(cardSize)
-                .offset(y = -lift / 3)
+                .size(side)
                 .shadow(
-                    elevation = if (isPlaying) 34.dp else 18.dp,
-                    shape = RoundedCornerShape(38.dp),
+                    elevation = if (isPlaying) 30.dp else 16.dp,
+                    shape = RoundedCornerShape(corner),
                     spotColor = accent.copy(alpha = 0.75f)
                 ),
-            shape = RoundedCornerShape(38.dp),
+            shape = RoundedCornerShape(corner),
             color = Color(0xFFFCFBF9)
         ) {
             SubcomposeAsyncImage(
@@ -681,24 +693,16 @@ private fun ArtworkCard(
                     .crossfade(true)
                     .build(),
                 contentDescription = stringResource(R.string.cd_station_logo),
-                modifier = Modifier.fillMaxSize().padding(26.dp),
+                modifier = Modifier.fillMaxSize().padding(side * 0.10f),
                 contentScale = ContentScale.Fit,
-                loading = { ShimmerItem(modifier = Modifier.fillMaxSize()) },
-                error = {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(72.dp),
-                            tint = Color(0xFFB9B3AA)
-                        )
-                    }
-                }
+                loading = { LogoPlaceholder(accent = accent, side = side) },
+                // Many Radio Browser entries ship a broken or hotlink-protected
+                // favicon; fall back to a branded tile, never a blank white box.
+                error = { LogoPlaceholder(accent = accent, side = side) }
             )
         }
     }
 }
-
 @Composable
 private fun StatusPill(text: String, accent: Color) {
     Surface(
@@ -863,6 +867,35 @@ private fun BigPlayButton(
                 )
             }
         }
+    }
+}
+
+/**
+ * Shown while the favicon loads and whenever it fails. Stations whose logo URL
+ * is dead used to render a blank white card in the middle of the player, which
+ * read as a rendering bug; this keeps the artwork slot intentional.
+ */
+@Composable
+private fun LogoPlaceholder(accent: Color, side: androidx.compose.ui.unit.Dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        accent.copy(alpha = 0.22f),
+                        accent.copy(alpha = 0.06f)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Radio,
+            contentDescription = null,
+            modifier = Modifier.size(side * 0.28f),
+            tint = accent.copy(alpha = 0.65f)
+        )
     }
 }
 

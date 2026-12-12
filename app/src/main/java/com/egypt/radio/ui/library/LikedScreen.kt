@@ -28,7 +28,8 @@ import com.egypt.radio.ui.home.StationCard
 @Composable
 fun LikedScreen(
     viewModel: HomeViewModel,
-    onStationClick: (RadioStation) -> Unit
+    onStationClick: (RadioStation) -> Unit,
+    contentBottomPadding: androidx.compose.ui.unit.Dp = 96.dp
 ) {
     val favoriteStations by viewModel.favoriteStations.collectAsState()
     val sort by viewModel.librarySort.collectAsState()
@@ -90,7 +91,12 @@ fun LikedScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 16.dp,
+                    bottom = contentBottomPadding
+                ),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier

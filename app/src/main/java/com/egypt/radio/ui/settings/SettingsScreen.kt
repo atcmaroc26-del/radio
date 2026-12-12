@@ -47,7 +47,8 @@ fun SettingsScreen(
     viewModel: HomeViewModel,
     consentManager: GoogleConsentManager,
     onBackClick: () -> Unit,
-    onEqualizerClick: () -> Unit
+    onEqualizerClick: () -> Unit,
+    contentBottomPadding: androidx.compose.ui.unit.Dp = 140.dp
 ) {
     val themeState by viewModel.themeState.collectAsState()
     val languageCode by viewModel.languageCode.collectAsState()
@@ -77,7 +78,7 @@ fun SettingsScreen(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 120.dp)
+            contentPadding = PaddingValues(bottom = contentBottomPadding)
         ) {
             item {
                 SettingsItem(

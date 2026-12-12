@@ -184,11 +184,13 @@ fun MiniPlayer(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
+                        // The label must describe the *actual* transport state:
+                        // showing "Playing live" next to a play button is a lie.
                         Text(
-                            text = if (isBuffering) {
-                                stringResource(R.string.buffering)
-                            } else {
-                                stringResource(R.string.playing_live)
+                            text = when {
+                                isBuffering -> stringResource(R.string.buffering)
+                                isPlaying -> stringResource(R.string.playing_live)
+                                else -> stringResource(R.string.paused)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isBuffering) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),

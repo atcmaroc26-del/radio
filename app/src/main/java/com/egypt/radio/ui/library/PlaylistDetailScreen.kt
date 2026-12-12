@@ -34,7 +34,8 @@ fun PlaylistDetailScreen(
     playlistId: String,
     viewModel: HomeViewModel,
     onBackClick: () -> Unit,
-    onStationClick: (RadioStation) -> Unit
+    onStationClick: (RadioStation) -> Unit,
+    contentBottomPadding: androidx.compose.ui.unit.Dp = 96.dp
 ) {
     val stations by viewModel.getStationsInPlaylist(playlistId).collectAsState(initial = emptyList())
     val playlist by viewModel.observePlaylist(playlistId).collectAsState(initial = null)
@@ -70,7 +71,12 @@ fun PlaylistDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 16.dp,
+                    bottom = contentBottomPadding
+                ),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 itemsIndexed(stations, key = { _, station -> station.id }) { index, station ->

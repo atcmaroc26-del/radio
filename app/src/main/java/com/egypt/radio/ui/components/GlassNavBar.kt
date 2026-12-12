@@ -57,7 +57,11 @@ fun GlassNavBar(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The bar already sits inside the Scaffold's bottomBar slot, so the system
+    // gesture inset has been consumed upstream. Adding it again floated the
+    // dock ~20dp above the bottom of the screen.
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val extraInset = (navInset - 24.dp).coerceAtLeast(0.dp)
     val accent = MaterialTheme.colorScheme.primary
 
     Box(
@@ -66,7 +70,7 @@ fun GlassNavBar(
             .padding(
                 start = 18.dp,
                 end = 18.dp,
-                bottom = navInset + 12.dp
+                bottom = extraInset + 12.dp
             )
     ) {
         GlassSurface(

@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
@@ -173,6 +175,15 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .padding(paddingValues)
                         ) {
+                            // Screen lists add this on top of the nav dock so the
+                            // floating mini player never covers the last row.
+                            val mainContentPadding =
+                                if (onMainRoute && currentStation != null && !isPlayerVisible) {
+                                    236.dp
+                                } else {
+                                    140.dp
+                                }
+
                             NavHost(
                                 navController = navController,
                                 startDestination = "home",
@@ -182,6 +193,7 @@ class MainActivity : ComponentActivity() {
                                 composable("home") {
                                     HomeScreen(
                                         viewModel = viewModel,
+                                        contentBottomPadding = mainContentPadding,
                                         onStationClick = { station ->
                                             viewModel.onStationClick(station)
                                             isPlayerVisible = true
@@ -193,6 +205,7 @@ class MainActivity : ComponentActivity() {
                                 composable("liked") {
                                     LikedScreen(
                                         viewModel = viewModel,
+                                        contentBottomPadding = mainContentPadding,
                                         onStationClick = { station ->
                                             viewModel.onStationClick(station)
                                             isPlayerVisible = true
@@ -202,6 +215,7 @@ class MainActivity : ComponentActivity() {
                                 composable("playlists") {
                                     LibraryScreen(
                                         viewModel = viewModel,
+                                        contentBottomPadding = mainContentPadding,
                                         onPlaylistClick = { playlist ->
                                             navController.navigate("playlist_detail/${playlist.id}")
                                         }
@@ -213,6 +227,7 @@ class MainActivity : ComponentActivity() {
                                         playlistId = playlistId,
                                         viewModel = viewModel,
                                         onBackClick = { navController.popBackStack() },
+                                        contentBottomPadding = mainContentPadding,
                                         onStationClick = { station ->
                                             viewModel.onStationClick(station)
                                             isPlayerVisible = true
@@ -228,6 +243,7 @@ class MainActivity : ComponentActivity() {
                                 composable("settings") {
                                     SettingsScreen(
                                         viewModel = viewModel,
+                                        contentBottomPadding = mainContentPadding,
                                         consentManager = consentManager,
                                         onBackClick = { navController.popBackStack() },
                                         onEqualizerClick = { navController.navigate("equalizer") }
