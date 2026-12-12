@@ -94,7 +94,7 @@ class EqualizerManager @Inject constructor(
             runCatching {
                 effect.enabled = enabled
                 effect.setStrength(
-                    settings.bassBoost.coerceIn(0, effect.strengthSupported.first().toInt())
+                    settings.bassBoost.coerceIn(0, MAX_EFFECT_STRENGTH)
                         .toShort()
                 )
             }
@@ -104,7 +104,7 @@ class EqualizerManager @Inject constructor(
             runCatching {
                 effect.enabled = enabled
                 effect.setStrength(
-                    settings.virtualizer.coerceIn(0, effect.strengthSupported.first().toInt())
+                    settings.virtualizer.coerceIn(0, MAX_EFFECT_STRENGTH)
                         .toShort()
                 )
             }
@@ -149,7 +149,7 @@ class EqualizerManager @Inject constructor(
     fun setBassBoost(strength: Int) {
         bassBoost?.let { effect ->
             runCatching {
-                effect.setStrength(strength.coerceIn(0, effect.strengthSupported.first().toInt()).toShort())
+                effect.setStrength(strength.coerceIn(0, MAX_EFFECT_STRENGTH).toShort())
             }
         }
         updateAndSave { it.copy(bassBoost = strength) }
@@ -158,7 +158,7 @@ class EqualizerManager @Inject constructor(
     fun setVirtualizer(strength: Int) {
         virtualizer?.let { effect ->
             runCatching {
-                effect.setStrength(strength.coerceIn(0, effect.strengthSupported.first().toInt()).toShort())
+                effect.setStrength(strength.coerceIn(0, MAX_EFFECT_STRENGTH).toShort())
             }
         }
         updateAndSave { it.copy(virtualizer = strength) }
@@ -208,5 +208,7 @@ class EqualizerManager @Inject constructor(
     private companion object {
         const val TAG = "EqualizerManager"
         const val MAX_LOUDNESS_GAIN_MB = 1000
+        /** Documented ceiling for BassBoost/Virtualizer strength (0..1000). */
+        const val MAX_EFFECT_STRENGTH = 1000
     }
 }

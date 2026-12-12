@@ -13,13 +13,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -279,38 +275,16 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            AnimatedVisibility(
-                                visible = isPlayerVisible && currentStation != null,
-                                enter = slideInVertically(
-                                    initialOffsetY = { it },
-                                    animationSpec = tween(350, easing = FastOutSlowInEasing)
-                                ),
-                                exit = slideOutVertically(
-                                    targetOffsetY = { it },
-                                    animationSpec = tween(350, easing = FastOutSlowInEasing)
-                                )
-                            ) {
+                            // Full player overlay. Plain conditional render:
+                            // the scoped AnimatedVisibility overloads are
+                            // ambiguous inside BoxScope, and the player has its
+                            // own drag-to-dismiss animation.
+                            if (isPlayerVisible && currentStation != null) {
                                 PlayerScreen(
                                     viewModel = viewModel,
                                     onBackClick = { isPlayerVisible = false }
                                 )
                             }
-                        }
-                    }
-
-                    // Banner ad: never shown while the full player is open, and
-                    // never overlaying transport controls. Bottom inset applied
-                    // as padding (the modifier is not in an insets-consuming scope).
-                    if (!isPlayerVisible) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            BannerAd(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(WindowInsets.navigationBars.asPaddingValues())
-                            )
                         }
                     }
                 }

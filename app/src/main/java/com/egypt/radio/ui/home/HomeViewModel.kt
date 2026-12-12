@@ -170,7 +170,7 @@ class HomeViewModel @Inject constructor(
     val equalizerSupported: Boolean get() = equalizerManager.isSupported
 
     fun setEqEnabled(enabled: Boolean) = equalizerManager.setEnabled(enabled)
-    fun setEqBandLevel(band: Int, level: Int) = equalizerManager.setEqBandLevel(band, level)
+    fun setEqBandLevel(band: Int, level: Int) = equalizerManager.setBandLevel(band, level)
     fun setEqPreset(preset: Int) = equalizerManager.setPreset(preset)
     fun setBassBoost(strength: Int) = equalizerManager.setBassBoost(strength)
     fun setVirtualizer(strength: Int) = equalizerManager.setVirtualizer(strength)
@@ -178,7 +178,7 @@ class HomeViewModel @Inject constructor(
 
     fun resetEqualizer() {
         equalizerManager.setEnabled(true)
-        repeat(5) { equalizerManager.setEqBandLevel(it, 0) }
+        repeat(5) { equalizerManager.setBandLevel(it, 0) }
         equalizerManager.setBassBoost(0)
         equalizerManager.setVirtualizer(0)
         equalizerManager.setLoudness(0)

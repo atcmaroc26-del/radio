@@ -5,7 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
+import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Update
 import com.egypt.radio.data.model.Playlist
 import com.egypt.radio.data.model.PlaylistStationCrossRef
@@ -90,10 +90,10 @@ interface RadioDao {
     @Query("UPDATE playlist_station_cross_ref SET position = :position WHERE playlistId = :playlistId AND stationId = :stationId")
     suspend fun updatePosition(playlistId: String, stationId: String, position: Int)
 
-    @Transaction
+    @RewriteQueriesToDropUnusedColumns
     @Query(
         """
-        SELECT * FROM radio_stations
+        SELECT radio_stations.* FROM radio_stations
         INNER JOIN playlist_station_cross_ref ON radio_stations.id = playlist_station_cross_ref.stationId
         WHERE playlist_station_cross_ref.playlistId = :playlistId
         ORDER BY playlist_station_cross_ref.position ASC
